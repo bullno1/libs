@@ -615,7 +615,7 @@ bserial_skip(bserial_in_t* in, size_t size) {
 	} else {
 		char buf[BSERIAL_SKIP_BLKSIZE];
 		while (size > 0) {
-			size_t read_size = BSERIAL_SKIP_BLKSIZE > size ? BSERIAL_SKIP_BLKSIZE : size;
+			size_t read_size = BSERIAL_SKIP_BLKSIZE < size ? BSERIAL_SKIP_BLKSIZE : size;
 			BSERIAL_CHECK_STATUS(bserial_read(in, buf, read_size));
 			size -= read_size;
 		}
@@ -1053,6 +1053,144 @@ bserial_variant(bserial_ctx_t* ctx, const char* name, uint64_t len, int value);
  */
 #define BSERIAL_VARIANT(ctx, name) bserial_variant(ctx, #name, sizeof(#name) - 1, name)
 
+/**
+ * The type of a node in @ref bserial_visit
+ */
+typedef enum {
+	/*! An unsigned integer */
+	BSERIAL_VISIT_UINT,
+	/*! An signed integer */
+	BSERIAL_VISIT_SINT,
+	/*! An 32-bit float */
+	BSERIAL_VISIT_F32,
+	/*! An 64-bit float */
+	BSERIAL_VISIT_F64,
+	/**
+	 * A symbol
+	 *
+	 * The symbol's content can be found in @ref bserial_visit_t::data and @ref bserial_visit_t::len
+	 */
+	BSERIAL_VISIT_SYMBOL,
+	/**
+	 * Start of a blob
+	 *
+	 * The blob's total size in bytes is kept in @ref bserial_visit_t::len.
+	 *
+	 * This will be follwed by a series of @ref BSERIAL_VISIT_BLOB_DATA then
+	 * a single @ref BSERIAL_VISIT_BLOB_END.
+	 */
+	BSERIAL_VISIT_BLOB_BEGIN,
+	/**
+	 * A chunk of a blob's data
+	 *
+	 * This can appear several times between @ref BSERIAL_VISIT_BLOB_BEGIN and @ref BSERIAL_VISIT_BLOB_END
+	 *
+	 * The chunk's content can be found in @ref bserial_visit_t::data and @ref bserial_visit_t::len
+	 */
+	BSERIAL_VISIT_BLOB_DATA,
+	/*! End of a blob */
+	BSERIAL_VISIT_BLOB_END,
+	/**
+	 * Start of an array
+	 *
+	 * This would be followed by a series of @ref bserial_visit_t::len elements
+	 */
+	BSERIAL_VISIT_ARRAY_BEGIN,
+	/*! End of an array */
+	BSERIAL_VISIT_ARRAY_END,
+	/**
+	 * Start of a table
+	 *
+	 * This would be followed by a series of @ref bserial_visit_t::len elements
+	 */
+	BSERIAL_VISIT_TABLE_BEGIN,
+	/*! End of a table */
+	BSERIAL_VISIT_TABLE_END,
+	/**
+	 * Start of a record
+	 *
+	 * This would be followed by a series of @ref bserial_visit_t::len field values.
+	 *
+	 * @ref bserial_visit_t::key and @ref bserial_visit_t::key_len should be
+	 * used to get the field's key.
+	 */
+	BSERIAL_VISIT_RECORD_BEGIN,
+	/*! End of a record */
+	BSERIAL_VISIT_RECORD_END,
+} bserial_visit_type_t;
+
+/*! A node passed to @ref bserial_visitor_t */
+typedef struct {
+	/*! The type of this node */
+	bserial_visit_type_t type;
+
+	/*! The current depth of the visit */
+	uint32_t depth;
+
+	/**
+	 * The index of an element
+	 *
+	 * * For an item in an array or table, this is its index within the container.
+	 * * For a record field, this is the numerical index of the field.
+	 */
+	uint64_t index;
+
+	/**
+	 * A record key
+	 *
+	 * Only set for each value within a record.
+	 * This is always NULL-terminated.
+	 */
+	const char* key;
+
+	/**
+	 * The length of a record key
+	 *
+	 * Only set for each value within a record.
+	 */
+	uint64_t key_len;
+
+	/**
+	 * The data of this node
+	 *
+	 * The actual meaning depends on @ref bserial_visit_t::type
+	 */
+	const char* data;
+	/*! The actual meaning depends on @ref bserial_visit_t::type */
+	uint64_t len;
+
+	/*! The value of a numeric element */
+	union {
+		uint64_t u64;
+		int64_t s64;
+		float f32;
+		double f64;
+	} num;
+} bserial_visit_t;
+
+/**
+ * Visit callback
+ *
+ * @param node The visited node
+ * @param userdata User data passed to @ref bserial_visit
+ * @return A status. Can be used to terminate early.
+ */
+typedef bserial_status_t (*bserial_visitor_t)(const bserial_visit_t* node, void* userdata);
+
+/**
+ * Run a reflection visitor through a read mode context
+ *
+ * This can be used to convert bserial to another format such as JSON or
+ * create a data viewer.
+ *
+ * @param ctx The context in read mode
+ * @param visitor The data visitor
+ * @param userdata Userdata passed to the visitor
+ * @return The deserialization status
+ */
+BSERIAL_API bserial_status_t
+bserial_visit(bserial_ctx_t* ctx, bserial_visitor_t visitor, void* userdata);
+
 /*! Trace the error context during serialization */
 BSERIAL_API void
 bserial_trace(bserial_ctx_t* ctx, bserial_tracer_t tracer, void* userdata);
@@ -1383,7 +1521,6 @@ struct bserial_ctx_s {
 	bserial_status_t status;
 	bserial_in_t* in;
 	bserial_out_t* out;
-	uint8_t marker_buf;
 
 	bserial_symbol_t* symtab;
 	uint32_t num_symbols;
@@ -1507,7 +1644,6 @@ bserial_ctx_mem_layout(void* mem, bserial_ctx_config_t config) {
 
 		ctx->strpool = mem_layout_locate(mem, strpool);
 		ctx->schema_pool = mem_layout_locate(mem, schema_pool);
-		ctx->marker_buf = UINT8_MAX;
 	}
 
 	return mem_layout_size(&layout);
@@ -1665,32 +1801,9 @@ bserial_end_op(bserial_ctx_t* ctx, bserial_op_type_t op) {
 	return BSERIAL_OK;
 }
 
-#define BSERIAL_NO_MARKER ((uint8_t)UINT8_MAX)
-
-static inline bserial_status_t
-bserial_peek_marker(bserial_ctx_t* ctx, uint8_t* marker) {
-	if (ctx->marker_buf == BSERIAL_NO_MARKER) {
-		BSERIAL_CHECK_STATUS(ctx->status = bserial_read(ctx->in, &ctx->marker_buf, sizeof(uint8_t)));
-	}
-
-	*marker = ctx->marker_buf;
-	return BSERIAL_OK;
-}
-
 static inline bserial_status_t
 bserial_read_marker(bserial_ctx_t* ctx, uint8_t* marker) {
-	if (ctx->marker_buf == BSERIAL_NO_MARKER) {
-		return ctx->status = bserial_read(ctx->in, marker, sizeof(uint8_t));
-	} else {
-		*marker = ctx->marker_buf;
-		ctx->marker_buf = BSERIAL_NO_MARKER;
-		return BSERIAL_OK;
-	}
-}
-
-static inline void
-bserial_discard_marker(bserial_ctx_t* ctx) {
-	ctx->marker_buf = BSERIAL_NO_MARKER;
+	return ctx->status = bserial_read(ctx->in, marker, sizeof(uint8_t));
 }
 
 bserial_status_t
@@ -2079,6 +2192,42 @@ bserial_alloc_schema(bserial_ctx_t* ctx, uint32_t num_fields) {
 	return schema;
 }
 
+static inline bserial_status_t
+bserial_read_symbol(bserial_ctx_t* ctx, uint8_t marker, const char** buf, uint64_t* len) {
+	if (marker == BSERIAL_SYM_DEF) {
+		if (ctx->num_symbols >= ctx->config.max_num_symbols) { return bserial_malformed(ctx); }
+
+		uint64_t symbol_len;
+		BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&symbol_len, ctx->in));
+		if (symbol_len > ctx->config.max_symbol_len) { return bserial_malformed(ctx); }
+
+		BSERIAL_CHECK_STATUS(ctx->status = bserial_read(ctx->in, ctx->strpool, symbol_len));
+		ctx->strpool[symbol_len] = '\0';
+
+		ctx->symtab[ctx->num_symbols] = (bserial_symbol_t){
+			.buf = ctx->strpool,
+			.len = symbol_len,
+		};
+
+		*buf = ctx->strpool;
+		*len = symbol_len;
+
+		ctx->num_symbols += 1;
+		ctx->strpool += (symbol_len + 1);
+	} else if (marker == BSERIAL_SYM_REF) {
+		uint64_t symbol_id;
+		BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&symbol_id, ctx->in));
+		if (symbol_id >= ctx->num_symbols) { return bserial_malformed(ctx); }
+
+		*buf = ctx->symtab[symbol_id].buf;
+		*len = ctx->symtab[symbol_id].len;
+	} else {
+		return bserial_malformed(ctx);
+	}
+
+	return BSERIAL_OK;
+}
+
 // Read a schema definition or reference. The marker has already been read.
 static inline bserial_status_t
 bserial_read_schema(bserial_ctx_t* ctx, uint8_t marker, bserial_schema_t** out) {
@@ -2093,7 +2242,9 @@ bserial_read_schema(bserial_ctx_t* ctx, uint8_t marker, bserial_schema_t** out) 
 		for (uint64_t i = 0; i < num_fields; ++i) {
 			const char* symbol;
 			uint64_t symbol_len;
-			BSERIAL_CHECK_STATUS(bserial_symbol(ctx, &symbol, &symbol_len));
+			uint8_t symbol_marker;
+			BSERIAL_CHECK_STATUS(bserial_read_marker(ctx, &symbol_marker));
+			BSERIAL_CHECK_STATUS(bserial_read_symbol(ctx, symbol_marker, &symbol, &symbol_len));
 			schema->fields[i] = (bserial_symbol_t){ .buf = (char*)symbol, .len = symbol_len };
 		}
 
@@ -2237,74 +2388,155 @@ bserial_write_schema(
 }
 
 static inline bserial_status_t
-bserial_skip_next(bserial_ctx_t* ctx, uint32_t depth) {
+bserial_visit_emit(
+	bserial_ctx_t* ctx,
+	bserial_visitor_t visitor,
+	void* userdata,
+	const bserial_visit_t* item
+) {
+	if (visitor == NULL) { return BSERIAL_OK; }
+
+	return ctx->status = visitor(item, userdata);
+}
+
+static inline bserial_status_t
+bserial_visit_end(
+	bserial_ctx_t* ctx,
+	bserial_visitor_t visitor,
+	void* userdata,
+	bserial_visit_type_t type,
+	uint32_t depth
+) {
+	bserial_visit_t item = { .type = type, .depth = depth };
+	return bserial_visit_emit(ctx, visitor, userdata, &item);
+}
+
+static inline bserial_status_t
+bserial_visit_next(
+	bserial_ctx_t* ctx,
+	uint32_t depth_left,
+	bserial_visitor_t visitor,
+	void* userdata,
+	bserial_visit_t item
+);
+
+static inline bserial_status_t
+bserial_visit_fields(
+	bserial_ctx_t* ctx,
+	uint32_t depth_left,
+	bserial_visitor_t visitor,
+	void* userdata,
+	const bserial_schema_t* schema,
+	bserial_visit_t item
+) {
+	if (schema->num_fields > 0 && depth_left == 0) { return bserial_malformed(ctx); }
+
+	item.type = BSERIAL_VISIT_RECORD_BEGIN;
+	item.len = schema->num_fields;
+	BSERIAL_CHECK_STATUS(bserial_visit_emit(ctx, visitor, userdata, &item));
+
+	for (uint32_t i = 0; i < schema->num_fields; ++i) {
+		bserial_visit_t field = {
+			.depth = item.depth + 1,
+			.index = i,
+			.key = schema->fields[i].buf,
+			.key_len = schema->fields[i].len,
+		};
+		BSERIAL_CHECK_STATUS(bserial_visit_next(ctx, depth_left - 1, visitor, userdata, field));
+	}
+
+	return bserial_visit_end(ctx, visitor, userdata, BSERIAL_VISIT_RECORD_END, item.depth);
+}
+
+static inline bserial_status_t
+bserial_visit_next(
+	bserial_ctx_t* ctx,
+	uint32_t depth_left,
+	bserial_visitor_t visitor,
+	void* userdata,
+	bserial_visit_t item
+) {
 	uint8_t marker;
-	BSERIAL_CHECK_STATUS(bserial_peek_marker(ctx, &marker));
+	BSERIAL_CHECK_STATUS(bserial_read_marker(ctx, &marker));
 
 	switch ((bserial_marker_t)marker) {
 		case BSERIAL_UINT:
-			{
-				uint64_t u64;
-				BSERIAL_CHECK_STATUS(bserial_uint(ctx, &u64));
-			}
-			break;
+			item.type = BSERIAL_VISIT_UINT;
+			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&item.num.u64, ctx->in));
+			return bserial_visit_emit(ctx, visitor, userdata, &item);
 		case BSERIAL_SINT:
-			{
-				int64_t s64;
-				BSERIAL_CHECK_STATUS(bserial_sint(ctx, &s64));
-			}
-			break;
+			item.type = BSERIAL_VISIT_SINT;
+			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_sint(&item.num.s64, ctx->in));
+			return bserial_visit_emit(ctx, visitor, userdata, &item);
 		case BSERIAL_F32:
-			{
-				bserial_discard_marker(ctx);
-				BSERIAL_CHECK_STATUS(ctx->status = bserial_skip(ctx->in, sizeof(float)));
-			}
-			break;
+			item.type = BSERIAL_VISIT_F32;
+			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_f32(&item.num.f32, ctx->in));
+			return bserial_visit_emit(ctx, visitor, userdata, &item);
 		case BSERIAL_F64:
-			{
-				bserial_discard_marker(ctx);
-				BSERIAL_CHECK_STATUS(ctx->status = bserial_skip(ctx->in, sizeof(double)));
-			}
-			break;
+			item.type = BSERIAL_VISIT_F64;
+			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_f64(&item.num.f64, ctx->in));
+			return bserial_visit_emit(ctx, visitor, userdata, &item);
 		case BSERIAL_BLOB:
 			{
-				bserial_discard_marker(ctx);
 				uint64_t len;
 				BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&len, ctx->in));
-				BSERIAL_CHECK_STATUS(ctx->status = bserial_skip(ctx->in, len));
+				if (visitor == NULL) { return ctx->status = bserial_skip(ctx->in, len); }
+
+				item.type = BSERIAL_VISIT_BLOB_BEGIN;
+				item.len = len;
+				BSERIAL_CHECK_STATUS(bserial_visit_emit(ctx, visitor, userdata, &item));
+
+				char buf[BSERIAL_SKIP_BLKSIZE];
+				while (len > 0) {
+					size_t chunk_len = len < sizeof(buf) ? (size_t)len : sizeof(buf);
+					BSERIAL_CHECK_STATUS(ctx->status = bserial_read(ctx->in, buf, chunk_len));
+
+					bserial_visit_t chunk = {
+						.type = BSERIAL_VISIT_BLOB_DATA,
+						.depth = item.depth,
+						.data = buf,
+						.len = chunk_len,
+					};
+					BSERIAL_CHECK_STATUS(bserial_visit_emit(ctx, visitor, userdata, &chunk));
+					len -= chunk_len;
+				}
+
+				return bserial_visit_end(ctx, visitor, userdata, BSERIAL_VISIT_BLOB_END, item.depth);
 			}
-			break;
 		case BSERIAL_SYM_DEF:
 		case BSERIAL_SYM_REF:
-			{
-				const char* sym;
-				uint64_t sym_len;
-				BSERIAL_CHECK_STATUS(bserial_symbol(ctx, &sym, &sym_len));
-			}
-			break;
+			item.type = BSERIAL_VISIT_SYMBOL;
+			BSERIAL_CHECK_STATUS(bserial_read_symbol(ctx, marker, &item.data, &item.len));
+			return bserial_visit_emit(ctx, visitor, userdata, &item);
 		case BSERIAL_ARRAY:
 			{
-				bserial_discard_marker(ctx);
-
 				uint64_t len;
 				BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&len, ctx->in));
-				if (len > 0 && depth == 0) { return bserial_malformed(ctx); }
+				if (len > 0 && depth_left == 0) { return bserial_malformed(ctx); }
+
+				item.type = BSERIAL_VISIT_ARRAY_BEGIN;
+				item.len = len;
+				BSERIAL_CHECK_STATUS(bserial_visit_emit(ctx, visitor, userdata, &item));
 
 				for (uint64_t i = 0; i < len; ++i) {
-					BSERIAL_CHECK_STATUS(bserial_skip_next(ctx, depth - 1));
+					bserial_visit_t element = { .depth = item.depth + 1, .index = i };
+					BSERIAL_CHECK_STATUS(bserial_visit_next(ctx, depth_left - 1, visitor, userdata, element));
 				}
+
+				return bserial_visit_end(ctx, visitor, userdata, BSERIAL_VISIT_ARRAY_END, item.depth);
 			}
-			break;
 		case BSERIAL_TABLE:
 			{
-				bserial_discard_marker(ctx);
-
 				uint64_t len;
 				BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&len, ctx->in));
-				if (len > 0) {
-					// Every row is a record nested in the table
-					if (depth < 2) { return bserial_malformed(ctx); }
+				// Every row is a record nested in the table
+				if (len > 0 && depth_left < 2) { return bserial_malformed(ctx); }
 
+				item.type = BSERIAL_VISIT_TABLE_BEGIN;
+				item.len = len;
+				BSERIAL_CHECK_STATUS(bserial_visit_emit(ctx, visitor, userdata, &item));
+
+				if (len > 0) {
 					// The schema is stored once with the first row and must
 					// be registered like any other definition.
 					uint8_t schema_marker;
@@ -2313,34 +2545,25 @@ bserial_skip_next(bserial_ctx_t* ctx, uint32_t depth) {
 					BSERIAL_CHECK_STATUS(bserial_read_schema(ctx, schema_marker, &schema));
 
 					for (uint64_t i = 0; i < len; ++i) {
-						for (uint32_t j = 0; j < schema->num_fields; ++j) {
-							BSERIAL_CHECK_STATUS(bserial_skip_next(ctx, depth - 2));
-						}
+						bserial_visit_t row = { .depth = item.depth + 1, .index = i };
+						BSERIAL_CHECK_STATUS(bserial_visit_fields(ctx, depth_left - 1, visitor, userdata, schema, row));
 					}
 				}
+
+				return bserial_visit_end(ctx, visitor, userdata, BSERIAL_VISIT_TABLE_END, item.depth);
 			}
-			break;
 		case BSERIAL_RECORD_DEF:
 		case BSERIAL_RECORD_REF:
 			{
-				bserial_discard_marker(ctx);
-
 				// Definitions must be registered even when skipped so that
 				// later references resolve to the same ids as the writer's.
 				bserial_schema_t* schema;
 				BSERIAL_CHECK_STATUS(bserial_read_schema(ctx, marker, &schema));
-				if (schema->num_fields > 0 && depth == 0) { return bserial_malformed(ctx); }
-
-				for (uint32_t i = 0; i < schema->num_fields; ++i) {
-					BSERIAL_CHECK_STATUS(bserial_skip_next(ctx, depth - 1));
-				}
+				return bserial_visit_fields(ctx, depth_left, visitor, userdata, schema, item);
 			}
-			break;
 		default:
 			return bserial_malformed(ctx);
 	}
-
-	return BSERIAL_OK;
 }
 
 static inline bool
@@ -2352,9 +2575,11 @@ bserial_probe_next_record_field(bserial_ctx_t* ctx) {
 			return true;
 		} else {
 			if (
-				bserial_skip_next(
+				bserial_visit_next(
 					ctx,
-					ctx->config.max_depth - (uint32_t)(ctx->scope - ctx->scope_first)
+					ctx->config.max_depth - (uint32_t)(ctx->scope - ctx->scope_first),
+					NULL, NULL,
+					(bserial_visit_t){ 0 }
 				) != BSERIAL_OK
 			) {
 				return false;
@@ -2374,37 +2599,7 @@ bserial_symbol(bserial_ctx_t* ctx, const char** buf, uint64_t* len) {
 	if (bserial_mode(ctx) == BSERIAL_MODE_READ) {
 		uint8_t marker;
 		BSERIAL_CHECK_STATUS(bserial_read_marker(ctx, &marker));
-
-		if (marker == BSERIAL_SYM_DEF) {
-			if (ctx->num_symbols >= ctx->config.max_num_symbols) { return bserial_malformed(ctx); }
-
-			uint64_t symbol_len;
-			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&symbol_len, ctx->in));
-			if (symbol_len > ctx->config.max_symbol_len) { return bserial_malformed(ctx); }
-
-			BSERIAL_CHECK_STATUS(ctx->status = bserial_read(ctx->in, ctx->strpool, symbol_len));
-			ctx->strpool[symbol_len] = '\0';
-
-			ctx->symtab[ctx->num_symbols] = (bserial_symbol_t){
-				.buf = ctx->strpool,
-				.len = symbol_len,
-			};
-
-			*buf = ctx->strpool;
-			*len = symbol_len;
-
-			ctx->num_symbols += 1;
-			ctx->strpool += (symbol_len + 1);
-		} else if (marker == BSERIAL_SYM_REF) {
-			uint64_t symbol_id;
-			BSERIAL_CHECK_STATUS(ctx->status = bserial_read_uint(&symbol_id, ctx->in));
-			if (symbol_id >= ctx->num_symbols) { return bserial_malformed(ctx); }
-
-			*buf = ctx->symtab[symbol_id].buf;
-			*len = ctx->symtab[symbol_id].len;
-		} else {
-			return bserial_malformed(ctx);
-		}
+		BSERIAL_CHECK_STATUS(bserial_read_symbol(ctx, marker, buf, len));
 	} else {
 		uint64_t symbol_len = *len;
 		if (symbol_len > ctx->config.max_symbol_len) { return bserial_malformed(ctx); }
@@ -2774,6 +2969,22 @@ bserial_variant(bserial_ctx_t* ctx, const char* name, uint64_t len, int value) {
 	}
 
 	return BSERIAL_OK;
+}
+
+bserial_status_t
+bserial_visit(bserial_ctx_t* ctx, bserial_visitor_t visitor, void* userdata) {
+	BSERIAL_CHECK_STATUS(ctx->status);
+	if (bserial_mode(ctx) != BSERIAL_MODE_READ) { return bserial_malformed(ctx); }
+
+	BSERIAL_CHECK_STATUS(bserial_begin_op(ctx, BSERIAL_OP_NUMERIC));
+	BSERIAL_CHECK_STATUS(bserial_visit_next(
+		ctx,
+		ctx->config.max_depth - (uint32_t)(ctx->scope - ctx->scope_first),
+		visitor, userdata,
+		(bserial_visit_t){ 0 }
+	));
+
+	return bserial_end_op(ctx, BSERIAL_OP_NUMERIC);
 }
 
 #if defined(__GNUC__) || defined(__clang__)
