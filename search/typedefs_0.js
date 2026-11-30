@@ -43,13 +43,14 @@ var searchData=
   ['bserial_5fstdio_5fin_5ft_40',['bserial_stdio_in_t',['../bserial_8h.html#ac2400efbc3f73f28891edd221beb0302',1,'bserial.h']]],
   ['bserial_5fstdio_5fout_5ft_41',['bserial_stdio_out_t',['../bserial_8h.html#a5a2ce69286d8d9c496496bfa543e5fb8',1,'bserial.h']]],
   ['bserial_5ftracer_5ft_42',['bserial_tracer_t',['../bserial_8h.html#aeda1e0a0324958c67852b20e1d00e7b3',1,'bserial.h']]],
-  ['bspscq_5ft_43',['bspscq_t',['../bspscq_8h.html#a5fe965d4a3400633f0fa3d5393fc5ec5',1,'bspscq.h']]],
-  ['bsv_5fctx_5ft_44',['bsv_ctx_t',['../bsv_8h.html#af4593df26b02f244b27aae618d243f49',1,'bsv.h']]],
-  ['bsv_5fexplain_5ffn_5ft_45',['bsv_explain_fn_t',['../bsv_8h.html#a905999c14be00848b24a0d277e60fc2b',1,'bsv.h']]],
-  ['bsv_5fexplain_5ft_46',['bsv_explain_t',['../bsv_8h.html#a0e9b2d4bb5a111717bd780d3a7769bd9',1,'bsv.h']]],
-  ['bsv_5fin_5ft_47',['bsv_in_t',['../bsv_8h.html#a8b04e3ec60d3338c751600abe8f974c8',1,'bsv.h']]],
-  ['bsv_5flen_5ft_48',['bsv_len_t',['../bsv_8h.html#a754ffa8b8db989f7c4c372d8a69abb93',1,'bsv.h']]],
-  ['bsv_5fout_5ft_49',['bsv_out_t',['../bsv_8h.html#af50e7d4f32c010f279bbe14f9882f857',1,'bsv.h']]],
-  ['bsv_5funkown_5ft_50',['bsv_unkown_t',['../bsv_8h.html#ac696c9102e9c423e4d6a97590beeb07d',1,'bsv.h']]],
-  ['bsv_5fversion_5ft_51',['bsv_version_t',['../bsv_8h.html#af6725a7904c4013de8be1b42a5a7e85e',1,'bsv.h']]]
+  ['bserial_5fvisitor_5ft_43',['bserial_visitor_t',['../bserial_8h.html#ab14b3f46ac104114f55869e8608e05e3',1,'bserial.h']]],
+  ['bspscq_5ft_44',['bspscq_t',['../bspscq_8h.html#a5fe965d4a3400633f0fa3d5393fc5ec5',1,'bspscq.h']]],
+  ['bsv_5fctx_5ft_45',['bsv_ctx_t',['../bsv_8h.html#af4593df26b02f244b27aae618d243f49',1,'bsv.h']]],
+  ['bsv_5fexplain_5ffn_5ft_46',['bsv_explain_fn_t',['../bsv_8h.html#a905999c14be00848b24a0d277e60fc2b',1,'bsv.h']]],
+  ['bsv_5fexplain_5ft_47',['bsv_explain_t',['../bsv_8h.html#a0e9b2d4bb5a111717bd780d3a7769bd9',1,'bsv.h']]],
+  ['bsv_5fin_5ft_48',['bsv_in_t',['../bsv_8h.html#a8b04e3ec60d3338c751600abe8f974c8',1,'bsv.h']]],
+  ['bsv_5flen_5ft_49',['bsv_len_t',['../bsv_8h.html#a754ffa8b8db989f7c4c372d8a69abb93',1,'bsv.h']]],
+  ['bsv_5fout_5ft_50',['bsv_out_t',['../bsv_8h.html#af50e7d4f32c010f279bbe14f9882f857',1,'bsv.h']]],
+  ['bsv_5funkown_5ft_51',['bsv_unkown_t',['../bsv_8h.html#ac696c9102e9c423e4d6a97590beeb07d',1,'bsv.h']]],
+  ['bsv_5fversion_5ft_52',['bsv_version_t',['../bsv_8h.html#af6725a7904c4013de8be1b42a5a7e85e',1,'bsv.h']]]
 ];
