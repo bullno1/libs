@@ -2,10 +2,14 @@
 #define BCO_TEST_SHARED_H
 
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "../../bco.h"
+
+extern bool bco_test_tolerate_asserts;
+extern int bco_test_num_failed_asserts;
 
 /**
  * Storage for the coroutines under test.
@@ -95,6 +99,8 @@ init_per_test(void) {
 	memset(fixture.mem_b, 0x5A, sizeof(fixture.mem_b));
 	fixture.trace[0] = '\0';
 	fixture.trace_len = 0;
+	bco_test_tolerate_asserts = false;
+	bco_test_num_failed_asserts = 0;
 }
 
 #endif

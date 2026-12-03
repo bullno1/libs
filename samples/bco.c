@@ -197,6 +197,11 @@ int main(int argc, const char* argv[]) {
 //!                                                                             [bco_mem_size]
 	// The coroutine can be heap-allocated
 	bco_t* heap_coro = malloc(bco_mem_size(512));
+//!                                                                             [bco_spawn_ex]
+	// Tell the library the stack size so it can catch an overflow
+	bco_spawn_ex(heap_coro, &(bco_spawn_opts_t){ .stack_size = 512 }, test, 2, 3);
+//!                                                                             [bco_spawn_ex]
+	while (bco_status(heap_coro) != BCO_TERMINATED) { bco_resume(heap_coro); }
 	// Just remember to free it once you are done
 	free(heap_coro);
 //!                                                                             [bco_mem_size]

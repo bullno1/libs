@@ -418,9 +418,30 @@
  *
  * @snippet samples/bco.c bco_spawn
  *
+ * @see bco_spawn_ex
+ *
  * @hideinitializer
  */
-#define bco_spawn(CORO, NAME, ...) bco__spawn_from(CORO, NULL, NAME, __VA_ARGS__)
+#define bco_spawn(CORO, NAME, ...) bco_spawn_ex(CORO, NULL, NAME, __VA_ARGS__)
+
+/**
+ * Spawn a coroutine with options
+ *
+ * Same as @ref bco_spawn but takes a @ref bco_spawn_opts_t.
+ *
+ * @param CORO the coroutine handle
+ * @param OPTS pointer to a @ref bco_spawn_opts_t, can be `NULL`.
+ *   It is only read during this call.
+ * @param NAME name of the entry function
+ * @param ... arguments to pass to the function
+ *
+ * Example:
+ *
+ * @snippet samples/bco.c bco_spawn_ex
+ *
+ * @hideinitializer
+ */
+#define bco_spawn_ex(CORO, OPTS, NAME, ...) bco__spawn_from(CORO, OPTS, NULL, NAME, __VA_ARGS__)
 
 /**
  * Spawn a subcoroutine from within a coroutine and transfer control to it
@@ -438,7 +459,7 @@
 #define bco_call(NAME, ...) \
 	do { \
 		_Static_assert(bco__begin_declared == 1 && bco__end_declared == 0, "bco_call can only be used *between* bco_begin and bco_end"); \
-		bco__spawn_from(bco__alloc_subcoro(bco__coro), bco__coro, NAME, __VA_ARGS__); \
+		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, NAME, __VA_ARGS__); \
 		bco_set_userdata(bco__subcoro(bco__coro), bco_get_userdata(bco__coro)); \
 		bco_join(bco__subcoro(bco__coro)); \
 		bco__free_subcoro(bco__coro); \
@@ -482,7 +503,7 @@
 			_Generic(bco__vars->VAR, bco__ret_type_of(NAME): 1, default: 0), \
 			"The coroutine variable given to bco_call_result does not have the called coroutine's return type" \
 		); \
-		bco__spawn_from(bco__alloc_subcoro(bco__coro), bco__coro, NAME, __VA_ARGS__); \
+		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, NAME, __VA_ARGS__); \
 		bco_join(bco__subcoro(bco__coro)); \
 		bco__vars->VAR = ((bco__arg_type(NAME)*)bco__take_result(bco__coro))->bco__ret[0]; \
 		bco__free_subcoro(bco__coro); \
@@ -647,12 +668,31 @@ typedef enum {
 } bco_status_t;
 
 /**
+ * Options for @ref bco_spawn_ex
+ */
+typedef struct {
+	/**
+	 * Size of the coroutine's stack, as it was given to @ref bco_mem_size.
+	 *
+	 * When this is not 0, running out of stack fails @ref BCO_ASSERT with
+	 * "Coroutine stack overflow" before anything is written past the storage.
+	 * The whole @ref bco_call chain shares this stack.
+	 *
+	 * When this is 0, the size is unknown and nothing is checked.
+	 */
+	size_t stack_size;
+} bco_spawn_opts_t;
+
+/**
  * Required memory for a coroutine
  *
  * This can be used to heap-allocate a coroutine's storage.
  *
- * @param stack_size
+ * @param stack_size size of the stack, shared by the coroutine and every
+ *   subcoroutine it calls into with @ref bco_call
  * @return required memory, in bytes
+ *
+ * @see bco_spawn_opts_t
  */
 BCO_API size_t
 bco_mem_size(size_t stack_size);
@@ -729,6 +769,7 @@ bco_status(bco_t* coro);
  * Upon copying, this table can also be cloned and given to the new coroutine.
  *
  * For the copy to be safe, the destination must be at least as big as the source.
+ * The copy is held to the same stack size as the source, see @ref bco_spawn_opts_t.
  *
  * @param dst destination coroutine to copy to.
  * @param src source coroutine to copy from
@@ -870,10 +911,11 @@ bco_reload_end(bco_t* coro);
 // Its sizeof is an upper bound for the offset of that member.
 #define bco__args_storage(NAME) (sizeof(bco__arg_type(NAME)) + sizeof(bco__ret_type_of(NAME)))
 
-#define bco__spawn_from(CORO, PARENT, NAME, ...) \
+#define bco__spawn_from(CORO, OPTS, PARENT, NAME, ...) \
 	do { \
 		bco__spawn( \
 			CORO, \
+			OPTS, \
 			PARENT, \
 			BCO_WRAPPER(bco__concat(bco__wrapper_, NAME)), \
 			sizeof(bco__arg_type(NAME)), \
@@ -973,7 +1015,7 @@ typedef struct { char bco__dummy; } bco__void_ret_t;
 typedef void (*bco_fn_t)(bco_t* coro, void* args);
 
 BCO_API void
-bco__spawn(bco_t* coro, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args);
+bco__spawn(bco_t* coro, const bco_spawn_opts_t* opts, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args);
 
 BCO_API void
 bco__on_return(bco_t* coro);
@@ -1076,6 +1118,7 @@ _Static_assert(_Alignof(bco_t) == _Alignof(bco_align_t), "Alignment mismatch");
 // are parked in their bco_call, so one wait per root is enough.
 typedef struct {
 	void* userdata;
+	size_t stack_size;
 	bco_t* receiver; // The receiving coroutine
 	void* recv_at; // The receiving variable, in the receiver's frame
 	const char* recv_type; // Type name literal, NULL after bco_reload_begin hashed it
@@ -1190,6 +1233,11 @@ bco__alloc(bco_t* coro, size_t size, size_t alignment) {
 	offset = (offset + alignment - 1) & ~(alignment - 1);
 	char* result = coro->stack + offset;
 	coro->sp = result + size;
+	BCO_ASSERT(
+		bco__root(coro)->stack_size == 0
+		|| (size_t)(coro->sp - coro->root->stack) <= BCO__ROOT_SIZE + bco__root(coro)->stack_size,
+		"Coroutine stack overflow"
+	);
 	return result;
 }
 
@@ -1199,7 +1247,7 @@ bco__zero_vars(bco_t* coro) {
 }
 
 void
-bco__spawn(bco_t* coro, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args) {
+bco__spawn(bco_t* coro, const bco_spawn_opts_t* opts, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args) {
 	coro->resume_point = 0;
 	coro->relocating = false;
 	coro->status = BCO_SUSPENDED;
@@ -1207,8 +1255,10 @@ bco__spawn(bco_t* coro, bco_t* parent, bco_fn_t fn, size_t args_size, size_t arg
 	coro->sp = coro->stack;
 	if (parent == NULL) {
 		coro->root = coro;
-		bco__root_t* root = bco__alloc(coro, sizeof(bco__root_t), _Alignof(bco__root_t));
+		bco__root_t* root = bco__root(coro);
 		memset(root, 0, sizeof(*root));
+		root->stack_size = opts != NULL ? opts->stack_size : 0;
+		coro->sp += sizeof(*root);
 	} else {
 		coro->root = parent->root;
 	}
