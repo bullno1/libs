@@ -94,6 +94,8 @@ $(function() {
 Classes</h2></td></tr>
 <tr class="memitem:bco_5Falign_5Ft" id="r_bco_5Falign_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__align__t.html">bco_align_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A type that has the same alignment as <a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a>.  <a href="structbco__align__t.html#details">More...</a><br /></td></tr>
+<tr class="memitem:bco_5Fspawn_5Fopts_5Ft" id="r_bco_5Fspawn_5Fopts_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Options for <a class="el" href="#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>.  <a href="structbco__spawn__opts__t.html#details">More...</a><br /></td></tr>
 <tr class="memitem:bco_5Floc_5Ft" id="r_bco_5Floc_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__loc__t.html">bco_loc_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A source location.  <a href="structbco__loc__t.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -142,6 +144,8 @@ Macros</h2></td></tr>
 <tr class="memdesc:ab5f7a234b5b71bba6fd3c0fcbeee8a95"><td class="mdescLeft">&#160;</td><td class="mdescRight">Suspend at a named point so the coroutine survives a code reload.  <br /></td></tr>
 <tr class="memitem:a95a0b45b11c13b3216be867560da443b" id="r_a95a0b45b11c13b3216be867560da443b"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a>(CORO,  NAME, ...)</td></tr>
 <tr class="memdesc:a95a0b45b11c13b3216be867560da443b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Spawn a coroutine.  <br /></td></tr>
+<tr class="memitem:a60bab45dc1ddd582bd17068d0d69b127" id="r_a60bab45dc1ddd582bd17068d0d69b127"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>(CORO,  OPTS,  NAME, ...)</td></tr>
+<tr class="memdesc:a60bab45dc1ddd582bd17068d0d69b127"><td class="mdescLeft">&#160;</td><td class="mdescRight">Spawn a coroutine with options.  <br /></td></tr>
 <tr class="memitem:a06625dcae87fbf16664551b2532f1f0d" id="r_a06625dcae87fbf16664551b2532f1f0d"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a06625dcae87fbf16664551b2532f1f0d">bco_call</a>(NAME, ...)</td></tr>
 <tr class="memdesc:a06625dcae87fbf16664551b2532f1f0d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Spawn a subcoroutine from within a coroutine and transfer control to it.  <br /></td></tr>
 <tr class="memitem:a412914c595592a8bfd073ac97379ec4b" id="r_a412914c595592a8bfd073ac97379ec4b"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a412914c595592a8bfd073ac97379ec4b">bco_call_result</a>(VAR,  NAME, ...)</td></tr>
@@ -910,6 +914,53 @@ Hot reload</h2>
 <div class="line">    _Alignas(<a class="code hl_struct" href="structbco__align__t.html">bco_align_t</a>) <span class="keywordtype">char</span> bco_buf[1024];</div>
 <div class="line">    <a class="code hl_typedef" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a>* coro = (<span class="keywordtype">void</span>*)bco_buf;</div>
 <div class="line">    <a class="code hl_define" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a>(coro, test, 2, 3);</div>
+</div><!-- fragment --><dl class="section see"><dt>See also</dt><dd><a class="el" href="#a60bab45dc1ddd582bd17068d0d69b127" title="Spawn a coroutine with options.">bco_spawn_ex</a> </dd></dl>
+
+</div>
+</div>
+<a id="a60bab45dc1ddd582bd17068d0d69b127" name="a60bab45dc1ddd582bd17068d0d69b127"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a60bab45dc1ddd582bd17068d0d69b127">&#9670;&#160;</a></span>bco_spawn_ex</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define bco_spawn_ex</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>CORO</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>OPTS</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>NAME</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em></em></span>...&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Spawn a coroutine with options. </p>
+<p>Same as <a class="el" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a> but takes a <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">CORO</td><td>the coroutine handle </td></tr>
+    <tr><td class="paramname">OPTS</td><td>pointer to a <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>, can be <span class="tt">NULL</span>. It is only read during this call. </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">...</td><td>arguments to pass to the function</td></tr>
+  </table>
+  </dd>
+</dl>
+<p>Example:</p>
+<div class="fragment"><div class="line">    <span class="comment">// Tell the library the stack size so it can catch an overflow</span></div>
+<div class="line">    <a class="code hl_define" href="#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>(heap_coro, &amp;(<a class="code hl_struct" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>){ .stack_size = 512 }, test, 2, 3);</div>
 </div><!-- fragment --> 
 </div>
 </div>
@@ -1183,7 +1234,7 @@ Hot reload</h2>
 <p>Make a copy of a coroutine. </p>
 <p>The coroutine stack's and its execution state is copied over. However, this is a shallow copy. Any pointer the coroutine has to external resources will remain shared in the new copy. Making deep copy of resources is beyond the scope of this library.</p>
 <p>A way to achieve deep copy is to avoid pointers and use handles for all external resources. Resolve all handles through a table stored in a userdata set by <a class="el" href="#ab31560d592a58604bddce97b807aac81">bco_set_userdata</a>. Upon copying, this table can also be cloned and given to the new coroutine.</p>
-<p>For the copy to be safe, the destination must be at least as big as the source.</p>
+<p>For the copy to be safe, the destination must be at least as big as the source. The copy is held to the same stack size as the source, see <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">dst</td><td>destination coroutine to copy to. </td></tr>
@@ -1243,11 +1294,12 @@ Hot reload</h2>
 <p>This can be used to heap-allocate a coroutine's storage.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">stack_size</td><td></td></tr>
+    <tr><td class="paramname">stack_size</td><td>size of the stack, shared by the coroutine and every subcoroutine it calls into with <a class="el" href="#a06625dcae87fbf16664551b2532f1f0d">bco_call</a> </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>required memory, in bytes </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>required memory, in bytes</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="structbco__spawn__opts__t.html" title="Options for bco_spawn_ex.">bco_spawn_opts_t</a> </dd></dl>
 
 </div>
 </div>
