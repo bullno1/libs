@@ -107,6 +107,28 @@ bresmon_watch(
 );
 
 /**
+ * @brief Watch a directory for changes.
+ *
+ * Only files directly in the folder is watched.
+ *
+ * @param mon The monitor context.
+ * @param dir The path to the directory.
+ * @param callback The callback to be invoked when the directory content changes.
+ *   The callback is only invoked once per @ref bresmon_reload.
+ * @param userdata Passed verbatim to the callback.
+ *
+ * @return A watch context.
+ * @see bresmon_unwatch
+ */
+BRESMON_API bresmon_watch_t*
+bresmon_watch_dir(
+	bresmon_t* mon,
+	const char* dir,
+	bresmon_callback_t callback,
+	void* userdata
+);
+
+/**
  * @brief Replace the callback of an existing watch.
  *
  * @see bresmon_watch
@@ -297,6 +319,7 @@ struct bresmon_watch_s {
 	int latest_version;
 
 	bresmon_dirmon_t* dirmon;
+	bool directory;
 
 	char* orignal_path;
 
@@ -426,6 +449,14 @@ bresmon_confirm_writes(bresmon_t* mon) {
 			if (!watch->dirty) { continue; }
 			if (now - watch->last_change_time < (ULONGLONG)(BRESMON_SETTLE_TIME_MS)) { continue; }
 
+			if (watch->directory) {
+				watch->dirty = false;
+				--mon->num_dirty_watches;
+				++watch->latest_version;
+				++num_events;
+				continue;
+			}
+
 			// The handle is closed right away since it also prevents a writer
 			// from opening the file.
 			// Read access has to be requested, otherwise, the share mode is
@@ -523,10 +554,11 @@ bresmon_destroy(bresmon_t* mon) {
 	bresmon_free(mon, mon->memctx);
 }
 
-bresmon_watch_t*
-bresmon_watch(
+static bresmon_watch_t*
+bresmon_watch_path(
 	bresmon_t* mon,
 	const char* original_path,
+	bool directory,
 	bresmon_callback_t callback,
 	void* userdata
 ) {
@@ -539,10 +571,10 @@ bresmon_watch(
 	if (real_path == NULL) { return NULL; }
 	char* real_path2 = bresmon_strdup(real_path, mon->memctx);
 
-	char* dir_name = dirname(real_path);
+	char* dir_name = directory ? real_path : dirname(real_path);
 	size_t dir_name_len = strlen(dir_name);
 
-	char* filename = basename(real_path2);
+	const char* filename = directory ? "" : basename(real_path2);
 	size_t filename_len = strlen(filename);
 
 	bresmon_dirmon_t* dirmon = NULL;
@@ -562,7 +594,7 @@ bresmon_watch(
 		int watchd = inotify_add_watch(
 			mon->inotifyfd,
 			dir_name,
-			IN_CLOSE_WRITE | IN_MOVED_TO
+			IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE | IN_MOVED_FROM
 		);
 
 		if (watchd >= 0) {
@@ -602,8 +634,17 @@ bresmon_watch(
 #elif defined(_WIN32)
 	size_t path_buf_size = GetFullPathNameA(original_path, 0, NULL, NULL);
 	char* filename;
-	char* full_path = bresmon_malloc(path_buf_size, mon->memctx);
+	char* full_path = bresmon_malloc(path_buf_size + 1, mon->memctx);
 	GetFullPathNameA(original_path, (int)path_buf_size, full_path, &filename);
+	if (directory) {
+		size_t full_path_len = strlen(full_path);
+		if (full_path[full_path_len - 1] != '\\' && full_path[full_path_len - 1] != '/') {
+			full_path[full_path_len++] = '\\';
+			full_path[full_path_len] = '\0';
+		}
+		path_buf_size = full_path_len + 1;
+		filename = full_path + full_path_len;
+	}
 	size_t dir_name_len = filename - full_path;
 
 	const char* dir_name = full_path;
@@ -687,12 +728,33 @@ bresmon_watch(
 		dirmon->watches.prev = &watch->link;
 
 		watch->dirmon = dirmon;
+		watch->directory = directory;
 		bresmon_set_watch_callback(watch, callback, userdata);
 
 		return watch;
 	} else {
 		return NULL;
 	}
+}
+
+bresmon_watch_t*
+bresmon_watch(
+	bresmon_t* mon,
+	const char* file,
+	bresmon_callback_t callback,
+	void* userdata
+) {
+	return bresmon_watch_path(mon, file, false, callback, userdata);
+}
+
+bresmon_watch_t*
+bresmon_watch_dir(
+	bresmon_t* mon,
+	const char* dir,
+	bresmon_callback_t callback,
+	void* userdata
+) {
+	return bresmon_watch_path(mon, dir, true, callback, userdata);
 }
 
 void
@@ -788,7 +850,12 @@ bresmon_should_reload(bresmon_t* mon, bool wait) {
 						watch_itr = watch_itr->next
 					) {
 						bresmon_watch_t* watch = (bresmon_watch_t*)((char*)watch_itr - offsetof(bresmon_watch_t, link));
-						if (strcmp(watch->filename, event->name) == 0) {
+						if (
+							watch->directory
+								? event->len > 0 && (event->mask & IN_ISDIR) == 0
+								: (event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) != 0
+									&& strcmp(watch->filename, event->name) == 0
+						) {
 							++watch->latest_version;
 							++num_events;
 						}
@@ -873,13 +940,10 @@ bresmon_should_reload(bresmon_t* mon, bool wait) {
 					? (FILE_NOTIFY_INFORMATION*)((char*)notification_itr + notification_itr->NextEntryOffset)
 					: NULL
 			) {
-				// The file is gone, there is nothing to reload
-				if (
-					notification_itr->Action == FILE_ACTION_RENAMED_OLD_NAME
-					|| notification_itr->Action == FILE_ACTION_REMOVED
-				) {
-					continue;
-				}
+				// The file is gone.
+				// This triggers a directory watch but not a file watch.
+				bool removed = notification_itr->Action == FILE_ACTION_RENAMED_OLD_NAME
+					|| notification_itr->Action == FILE_ACTION_REMOVED;
 
 				for (
 					bresmon_watch_link_t* watch_itr = dirmon->watches.next;
@@ -887,8 +951,11 @@ bresmon_should_reload(bresmon_t* mon, bool wait) {
 					watch_itr = watch_itr->next
 				) {
 					bresmon_watch_t* watch = (bresmon_watch_t*)((char*)watch_itr - offsetof(bresmon_watch_t, link));
-					if (
-						watch->filename_len == (notification_itr->FileNameLength / sizeof(wchar_t))
+					if (watch->directory) {
+						bresmon_mark_dirty(watch);
+					} else if (
+						!removed
+						&& watch->filename_len == (notification_itr->FileNameLength / sizeof(wchar_t))
 						// Windows filesystems are case-insensitive, like the
 						// directory comparison in bresmon_watch
 						&& _wcsnicmp(watch->filename, notification_itr->FileName, watch->filename_len) == 0

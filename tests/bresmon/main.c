@@ -203,3 +203,167 @@ BTEST(bresmon_, unwatch_while_writing) {
 
 #define BLIB_IMPLEMENTATION
 #include "../../bresmon.h"
+
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(path) _mkdir(path)
+#define remove_dir(path) _rmdir(path)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define make_dir(path) mkdir(path, 0755)
+#define remove_dir(path) rmdir(path)
+#endif
+
+#define TEST_DIR "bresmon_test_dir"
+#define TEST_DIR_FILE TEST_DIR "/a.txt"
+#define TEST_DIR_FILE2 TEST_DIR "/b.txt"
+#define TEST_DIR_SUBDIR TEST_DIR "/sub"
+
+static void
+init_dir_test(void) {
+	remove(TEST_DIR_FILE);
+	remove(TEST_DIR_FILE2);
+	remove_dir(TEST_DIR_SUBDIR);
+	remove_dir(TEST_DIR);
+	BTEST_ASSERT(make_dir(TEST_DIR) == 0);
+}
+
+static void
+cleanup_dir_test(void) {
+	remove(TEST_DIR_FILE);
+	remove(TEST_DIR_FILE2);
+	remove_dir(TEST_DIR_SUBDIR);
+	remove_dir(TEST_DIR);
+}
+
+static int
+reload_after_events(void) {
+	if (wait_for_events(5000) == 0) { return 0; }
+	thrd_sleep(&(struct timespec){ .tv_nsec = 50 * 1000 * 1000 }, NULL);
+	bresmon_should_reload(fixture.mon, false);
+	return bresmon_reload(fixture.mon);
+}
+
+BTEST(bresmon_, dir_reload_on_create_write_delete) {
+	init_dir_test();
+	static char userdata;
+	bresmon_watch_t* watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, &userdata);
+	BTEST_ASSERT(watch != NULL);
+	BTEST_EXPECT_EQUAL("%d", wait_for_events(200), 0);
+
+	write_file(TEST_DIR_FILE, "v1");
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 1);
+	BTEST_ASSERT(fixture.last_file != NULL);
+	BTEST_EXPECT(strcmp(fixture.last_file, TEST_DIR) == 0);
+	BTEST_EXPECT(fixture.last_userdata == &userdata);
+
+	write_file(TEST_DIR_FILE, "v2");
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 2);
+
+	remove(TEST_DIR_FILE);
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 3);
+
+	BTEST_EXPECT_EQUAL("%d", wait_for_events(200), 0);
+	BTEST_EXPECT_EQUAL("%d", bresmon_reload(fixture.mon), 0);
+
+	bresmon_unwatch(watch);
+	cleanup_dir_test();
+}
+
+BTEST(bresmon_, dir_reload_on_rename) {
+	init_dir_test();
+	write_file(TEST_FILE, "v1");
+	bresmon_watch_t* watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, NULL);
+	BTEST_ASSERT(watch != NULL);
+
+	BTEST_ASSERT(rename(TEST_FILE, TEST_DIR_FILE) == 0);
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 1);
+
+	BTEST_ASSERT(rename(TEST_DIR_FILE, TEST_FILE) == 0);
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 2);
+
+	bresmon_unwatch(watch);
+	cleanup_dir_test();
+}
+
+BTEST(bresmon_, dir_coalesces_changes) {
+	init_dir_test();
+	bresmon_watch_t* watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, NULL);
+	BTEST_ASSERT(watch != NULL);
+
+	write_file(TEST_DIR_FILE, "v1");
+	write_file(TEST_DIR_FILE2, "v1");
+	remove(TEST_DIR_FILE);
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 1);
+
+	bresmon_unwatch(watch);
+	cleanup_dir_test();
+}
+
+BTEST(bresmon_, dir_ignores_subdirectories) {
+	init_dir_test();
+	bresmon_watch_t* watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, NULL);
+	BTEST_ASSERT(watch != NULL);
+
+	BTEST_ASSERT(make_dir(TEST_DIR_SUBDIR) == 0);
+	write_file(TEST_DIR_SUBDIR "/x.txt", "v1");
+	remove(TEST_DIR_SUBDIR "/x.txt");
+	remove_dir(TEST_DIR_SUBDIR);
+	BTEST_EXPECT_EQUAL("%d", wait_for_events(500), 0);
+	BTEST_EXPECT_EQUAL("%d", bresmon_reload(fixture.mon), 0);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 0);
+
+	bresmon_unwatch(watch);
+	cleanup_dir_test();
+}
+
+BTEST(bresmon_, dir_and_file_watch_share_directory) {
+	init_dir_test();
+	write_file(TEST_DIR_FILE, "v1");
+	int num_file_reloads = 0;
+	bresmon_watch_t* file_watch = bresmon_watch(fixture.mon, TEST_DIR_FILE, on_reload2, &num_file_reloads);
+	BTEST_ASSERT(file_watch != NULL);
+	bresmon_watch_t* dir_watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, NULL);
+	BTEST_ASSERT(dir_watch != NULL);
+
+	write_file(TEST_DIR_FILE, "v2");
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 2);
+	BTEST_EXPECT_EQUAL("%d", num_file_reloads, 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 1);
+
+	remove(TEST_DIR_FILE);
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", num_file_reloads, 1);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 2);
+
+	bresmon_unwatch(dir_watch);
+	write_file(TEST_DIR_FILE2, "v1");
+	BTEST_EXPECT_EQUAL("%d", wait_for_events(200), 0);
+
+	write_file(TEST_DIR_FILE, "v3");
+	BTEST_EXPECT_EQUAL("%d", reload_after_events(), 1);
+	BTEST_EXPECT_EQUAL("%d", num_file_reloads, 2);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 2);
+
+	bresmon_unwatch(file_watch);
+	cleanup_dir_test();
+}
+
+BTEST(bresmon_, dir_unwatch) {
+	init_dir_test();
+	bresmon_watch_t* watch = bresmon_watch_dir(fixture.mon, TEST_DIR, on_reload, NULL);
+	BTEST_ASSERT(watch != NULL);
+	bresmon_unwatch(watch);
+
+	write_file(TEST_DIR_FILE, "v1");
+	BTEST_EXPECT_EQUAL("%d", wait_for_events(200), 0);
+	BTEST_EXPECT_EQUAL("%d", fixture.num_reloads, 0);
+	cleanup_dir_test();
+}
