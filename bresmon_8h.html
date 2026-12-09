@@ -105,6 +105,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a70c738aa045a1cd202f9674990204f78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Destroy the monitor context.  <br /></td></tr>
 <tr class="memitem:af8c37dd74d1e402e299a371b90cd7b41" id="r_af8c37dd74d1e402e299a371b90cd7b41"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a253aaa9f70c93c5aa54b13246e35a979">bresmon_watch_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af8c37dd74d1e402e299a371b90cd7b41">bresmon_watch</a> (<a class="el" href="#ab40622f1a86422422f908ad9e6341476">bresmon_t</a> *mon, const char *file, <a class="el" href="#a14c70f523ae365b1811b2628fee33aff">bresmon_callback_t</a> callback, void *userdata)</td></tr>
 <tr class="memdesc:af8c37dd74d1e402e299a371b90cd7b41"><td class="mdescLeft">&#160;</td><td class="mdescRight">Watch a file for changes.  <br /></td></tr>
+<tr class="memitem:a30d7948ad2a7c959841af3106fb7ba8e" id="r_a30d7948ad2a7c959841af3106fb7ba8e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a253aaa9f70c93c5aa54b13246e35a979">bresmon_watch_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30d7948ad2a7c959841af3106fb7ba8e">bresmon_watch_dir</a> (<a class="el" href="#ab40622f1a86422422f908ad9e6341476">bresmon_t</a> *mon, const char *dir, <a class="el" href="#a14c70f523ae365b1811b2628fee33aff">bresmon_callback_t</a> callback, void *userdata)</td></tr>
+<tr class="memdesc:a30d7948ad2a7c959841af3106fb7ba8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Watch a directory for changes.  <br /></td></tr>
 <tr class="memitem:ac64e5e21ee813cebd41f84345b6a5d40" id="r_ac64e5e21ee813cebd41f84345b6a5d40"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac64e5e21ee813cebd41f84345b6a5d40">bresmon_set_watch_callback</a> (<a class="el" href="#a253aaa9f70c93c5aa54b13246e35a979">bresmon_watch_t</a> *watch, <a class="el" href="#a14c70f523ae365b1811b2628fee33aff">bresmon_callback_t</a> callback, void *userdata)</td></tr>
 <tr class="memdesc:ac64e5e21ee813cebd41f84345b6a5d40"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replace the callback of an existing watch.  <br /></td></tr>
 <tr class="memitem:a310f8275ae0830ee76a753c4ef179e1b" id="r_a310f8275ae0830ee76a753c4ef179e1b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a310f8275ae0830ee76a753c4ef179e1b">bresmon_unwatch</a> (<a class="el" href="#a253aaa9f70c93c5aa54b13246e35a979">bresmon_watch_t</a> *watch)</td></tr>
@@ -471,6 +473,51 @@ Functions</h2></td></tr>
     <tr><td class="paramname">mon</td><td>The monitor context. </td></tr>
     <tr><td class="paramname">file</td><td>The path to the file. </td></tr>
     <tr><td class="paramname">callback</td><td>The callback to be invoked when the file changes. </td></tr>
+    <tr><td class="paramname">userdata</td><td>Passed verbatim to the callback.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A watch context. </dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a310f8275ae0830ee76a753c4ef179e1b" title="Destroy a previously setup watch.">bresmon_unwatch</a> </dd></dl>
+
+</div>
+</div>
+<a id="a30d7948ad2a7c959841af3106fb7ba8e" name="a30d7948ad2a7c959841af3106fb7ba8e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a30d7948ad2a7c959841af3106fb7ba8e">&#9670;&#160;</a></span>bresmon_watch_dir()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a253aaa9f70c93c5aa54b13246e35a979">bresmon_watch_t</a> * bresmon_watch_dir </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#ab40622f1a86422422f908ad9e6341476">bresmon_t</a> *</td>          <td class="paramname"><span class="paramname"><em>mon</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *</td>          <td class="paramname"><span class="paramname"><em>dir</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a14c70f523ae365b1811b2628fee33aff">bresmon_callback_t</a></td>          <td class="paramname"><span class="paramname"><em>callback</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Watch a directory for changes. </p>
+<p>Only files directly in the folder is watched.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">mon</td><td>The monitor context. </td></tr>
+    <tr><td class="paramname">dir</td><td>The path to the directory. </td></tr>
+    <tr><td class="paramname">callback</td><td>The callback to be invoked when the directory content changes. The callback is only invoked once per <a class="el" href="#ad17ee9b178bd4c67d7294ef758ac3bb4">bresmon_reload</a>. </td></tr>
     <tr><td class="paramname">userdata</td><td>Passed verbatim to the callback.</td></tr>
   </table>
   </dd>
