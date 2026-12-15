@@ -79,7 +79,6 @@ bco_static(void, returner, int id) {
 	trace("%d:enter", bco_arg(id));
 	bco_at(BEFORE_RETURN) bco_yield();
 	bco_return();
-	trace("%d:unreachable", bco_arg(id));
 	bco_end
 	trace("%d:cleanup", bco_arg(id));
 }
