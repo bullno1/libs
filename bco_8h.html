@@ -94,6 +94,8 @@ $(function() {
 Classes</h2></td></tr>
 <tr class="memitem:bco_5Falign_5Ft" id="r_bco_5Falign_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__align__t.html">bco_align_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A type that has the same alignment as <a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a>.  <a href="structbco__align__t.html#details">More...</a><br /></td></tr>
+<tr class="memitem:bco_5Fgroup_5Ft" id="r_bco_5Fgroup_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__group__t.html">bco_group_t</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A set of coroutines.  <a href="structbco__group__t.html#details">More...</a><br /></td></tr>
 <tr class="memitem:bco_5Fspawn_5Fopts_5Ft" id="r_bco_5Fspawn_5Fopts_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Options for <a class="el" href="#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>.  <a href="structbco__spawn__opts__t.html#details">More...</a><br /></td></tr>
 <tr class="memitem:bco_5Floc_5Ft" id="r_bco_5Floc_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbco__loc__t.html">bco_loc_t</a></td></tr>
@@ -200,6 +202,14 @@ Functions</h2></td></tr>
 <tr class="memdesc:a9ec291f3bfb470f5d67e32fdcd6c2abd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepare a coroutine for a code reload.  <br /></td></tr>
 <tr class="memitem:a3472bc434c0d49a0378aa2d47243a334" id="r_a3472bc434c0d49a0378aa2d47243a334"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3472bc434c0d49a0378aa2d47243a334">bco_reload_end</a> (<a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a> *coro)</td></tr>
 <tr class="memdesc:a3472bc434c0d49a0378aa2d47243a334"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finish relocating a coroutine after a code reload.  <br /></td></tr>
+<tr class="memitem:a6939fe1ff596fe445a2f6e329f3223ef" id="r_a6939fe1ff596fe445a2f6e329f3223ef"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6939fe1ff596fe445a2f6e329f3223ef">bco_group_reloadable</a> (<a class="el" href="structbco__group__t.html">bco_group_t</a> *group, <a class="el" href="structbco__loc__t.html">bco_loc_t</a> *blocker)</td></tr>
+<tr class="memdesc:a6939fe1ff596fe445a2f6e329f3223ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether every member of a group can survive a code reload.  <br /></td></tr>
+<tr class="memitem:a010aec4152cb7adfca1d47a6e7bd4ee8" id="r_a010aec4152cb7adfca1d47a6e7bd4ee8"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a010aec4152cb7adfca1d47a6e7bd4ee8">bco_group_reload_begin</a> (<a class="el" href="structbco__group__t.html">bco_group_t</a> *group)</td></tr>
+<tr class="memdesc:a010aec4152cb7adfca1d47a6e7bd4ee8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Prepare every member of a group for a code reload.  <br /></td></tr>
+<tr class="memitem:a57a863d2d46d3acb536292d39a03f583" id="r_a57a863d2d46d3acb536292d39a03f583"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a57a863d2d46d3acb536292d39a03f583">bco_group_reload_end</a> (<a class="el" href="structbco__group__t.html">bco_group_t</a> *group)</td></tr>
+<tr class="memdesc:a57a863d2d46d3acb536292d39a03f583"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finish relocating every member of a group after a code reload.  <br /></td></tr>
+<tr class="memitem:a86d67f720716d11782ced96183d5c137" id="r_a86d67f720716d11782ced96183d5c137"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> <a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86d67f720716d11782ced96183d5c137">bco_group_next</a> (<a class="el" href="structbco__group__t.html">bco_group_t</a> *group, <a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a> *after)</td></tr>
+<tr class="memdesc:a86d67f720716d11782ced96183d5c137"><td class="mdescLeft">&#160;</td><td class="mdescRight">Iterate over the members of a group.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Coroutine using macro. </p>
@@ -231,6 +241,13 @@ Hot reload</h2>
 <li>Swap the code.</li>
 <li>Call <a class="el" href="#a3472bc434c0d49a0378aa2d47243a334">bco_reload_end</a> on each one.</li>
 </ol>
+<p>If there are multiple coroutines to manage, a host can spawn its coroutines into a bco_group_t:</p>
+<ol type="1">
+<li><a class="el" href="#a6939fe1ff596fe445a2f6e329f3223ef">bco_group_reloadable</a>, reporting the blocker.</li>
+<li><a class="el" href="#a010aec4152cb7adfca1d47a6e7bd4ee8">bco_group_reload_begin</a>, which begins every member or none.</li>
+<li>Swap the code.</li>
+<li><a class="el" href="#a57a863d2d46d3acb536292d39a03f583">bco_group_reload_end</a>, which also accepts a group that was moved to another address in the meantime.</li>
+</ol>
 <p><a class="el" href="bsfn_8h.html">bsfn.h</a> can be used to keep the function pointer stable across reload. </p><dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab84cbe01fa64244bd36fc8081cdc3f08" title="Customizable function wrapper.">BCO_WRAPPER</a> </dd></dl>
 </div><a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
 <a id="a4cf70c3688aa66a48290b8b152706dba" name="a4cf70c3688aa66a48290b8b152706dba"></a>
@@ -258,7 +275,7 @@ Hot reload</h2>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a>(RET, NAME, __VA_ARGS__); \</div>
 <div class="line">    bco_impl(NAME)</div>
-<div class="ttc" id="abco_8h_html_a4b65f6523ab95c890b0f6221b4b3c0e3"><div class="ttname"><a href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a></div><div class="ttdeci">#define bco_decl(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function without implementing it.</div><div class="ttdef"><b>Definition</b> bco.h:157</div></div>
+<div class="ttc" id="abco_8h_html_a4b65f6523ab95c890b0f6221b4b3c0e3"><div class="ttname"><a href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a></div><div class="ttdeci">#define bco_decl(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function without implementing it.</div><div class="ttdef"><b>Definition</b> bco.h:166</div></div>
 </div><!-- fragment -->
 <p>Declare and implement a coroutine function. </p>
 <p>Arguments should preferably be passed by value so they are copied into the coroutine's private stack. If there is any pointers, they should have their lifetime last for the entire execution of the coroutine.</p>
@@ -949,6 +966,8 @@ Hot reload</h2>
 
 <p>Spawn a coroutine with options. </p>
 <p>Same as <a class="el" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a> but takes a <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>.</p>
+<p>When <a class="el" href="structbco__spawn__opts__t.html#a2a113691d35da60fa23c9d6454e8dd39">bco_spawn_opts_t::group</a> is set, the coroutine becomes a member of that group until it terminates.</p>
+<p>The storage must then either be zeroed or hold a terminated coroutine: a zeroed storage reads as <a class="el" href="#a002f80be001293f8e6e2134fbe4e8688a8e8c59d07d04389c0c7267a149cafc75">BCO_TERMINATED</a>. Spawning over a coroutine that has not terminated fails with <a class="el" href="#aa7651160a340a53ede9f8fe4ff3ef9c8">BCO_ASSERT</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">CORO</td><td>the coroutine handle </td></tr>
@@ -989,7 +1008,7 @@ Hot reload</h2>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a>(RET, NAME, __VA_ARGS__); \</div>
 <div class="line">    bco_impl(NAME)</div>
-<div class="ttc" id="abco_8h_html_aba97ef824b711ed65c83fc6e387f3d04"><div class="ttname"><a href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a></div><div class="ttdeci">#define bco_decl_static(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function with internal linkage.</div><div class="ttdef"><b>Definition</b> bco.h:175</div></div>
+<div class="ttc" id="abco_8h_html_aba97ef824b711ed65c83fc6e387f3d04"><div class="ttname"><a href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a></div><div class="ttdeci">#define bco_decl_static(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function with internal linkage.</div><div class="ttdef"><b>Definition</b> bco.h:184</div></div>
 </div><!-- fragment -->
 <p>Declare and implement a coroutine function with internal linkage. </p>
 <p>Same as <a class="el" href="#a4cf70c3688aa66a48290b8b152706dba">bco</a> but the coroutine function is private to the enclosing source file, so its name will not collide with a coroutine of the same name in another one.</p>
@@ -1235,6 +1254,7 @@ Hot reload</h2>
 <p>The coroutine stack's and its execution state is copied over. However, this is a shallow copy. Any pointer the coroutine has to external resources will remain shared in the new copy. Making deep copy of resources is beyond the scope of this library.</p>
 <p>A way to achieve deep copy is to avoid pointers and use handles for all external resources. Resolve all handles through a table stored in a userdata set by <a class="el" href="#ab31560d592a58604bddce97b807aac81">bco_set_userdata</a>. Upon copying, this table can also be cloned and given to the new coroutine.</p>
 <p>For the copy to be safe, the destination must be at least as big as the source. The copy is held to the same stack size as the source, see <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>.</p>
+<p>The copy of a group member joins the same group.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">dst</td><td>destination coroutine to copy to. </td></tr>
@@ -1272,6 +1292,134 @@ Hot reload</h2>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>the associated userdata</dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab31560d592a58604bddce97b807aac81" title="Set a userdata associated with the coroutine.">bco_set_userdata</a> </dd></dl>
+
+</div>
+</div>
+<a id="a86d67f720716d11782ced96183d5c137" name="a86d67f720716d11782ced96183d5c137"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a86d67f720716d11782ced96183d5c137">&#9670;&#160;</a></span>bco_group_next()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> <a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a> * bco_group_next </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structbco__group__t.html">bco_group_t</a> *</td>          <td class="paramname"><span class="paramname"><em>group</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#aa3fa918011dfc80578b6328037c5596f">bco_t</a> *</td>          <td class="paramname"><span class="paramname"><em>after</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Iterate over the members of a group. </p>
+<p>Members are iterated from the most recently spawned to the oldest.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">group</td><td>the group </td></tr>
+    <tr><td class="paramname">after</td><td>the member to continue from, <span class="tt">NULL</span> to start from the first one </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>the next member, <span class="tt">NULL</span> at the end </dd></dl>
+
+</div>
+</div>
+<a id="a010aec4152cb7adfca1d47a6e7bd4ee8" name="a010aec4152cb7adfca1d47a6e7bd4ee8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a010aec4152cb7adfca1d47a6e7bd4ee8">&#9670;&#160;</a></span>bco_group_reload_begin()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool bco_group_reload_begin </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structbco__group__t.html">bco_group_t</a> *</td>          <td class="paramname"><span class="paramname"><em>group</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Prepare every member of a group for a code reload. </p>
+<p>Must be called while the old code is still loaded.</p>
+<p>This is all or none: if any member is not <a class="el" href="#ab88d4e3fe5df80fd1d7da7253aa45b15">bco_reloadable</a>, no member is touched and false is returned, in which case the reload has to be postponed.</p>
+<p>Otherwise no member may be resumed or terminated until <a class="el" href="#a57a863d2d46d3acb536292d39a03f583">bco_group_reload_end</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">group</td><td>the group </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>whether every member is ready for the swap</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a9ec291f3bfb470f5d67e32fdcd6c2abd" title="Prepare a coroutine for a code reload.">bco_reload_begin</a> </dd>
+<dd>
+<a class="el" href="#a57a863d2d46d3acb536292d39a03f583" title="Finish relocating every member of a group after a code reload.">bco_group_reload_end</a> </dd></dl>
+
+</div>
+</div>
+<a id="a57a863d2d46d3acb536292d39a03f583" name="a57a863d2d46d3acb536292d39a03f583"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a57a863d2d46d3acb536292d39a03f583">&#9670;&#160;</a></span>bco_group_reload_end()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool bco_group_reload_end </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structbco__group__t.html">bco_group_t</a> *</td>          <td class="paramname"><span class="paramname"><em>group</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Finish relocating every member of a group after a code reload. </p>
+<p>Must be called after <a class="el" href="#a010aec4152cb7adfca1d47a6e7bd4ee8">bco_group_reload_begin</a> succeeded and after the members' functions have been swapped to the new build.</p>
+<p><span class="tt">group</span> may be a copy of the group that was begun, at another address: the members are moved over to it.</p>
+<p>Each member is ended with <a class="el" href="#a3472bc434c0d49a0378aa2d47243a334">bco_reload_end</a>, from the most recently spawned to the oldest. One whose yield point no longer exists is terminated and leaves the group.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">group</td><td>the group </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>whether every member found its point</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a3472bc434c0d49a0378aa2d47243a334" title="Finish relocating a coroutine after a code reload.">bco_reload_end</a> </dd></dl>
+
+</div>
+</div>
+<a id="a6939fe1ff596fe445a2f6e329f3223ef" name="a6939fe1ff596fe445a2f6e329f3223ef"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6939fe1ff596fe445a2f6e329f3223ef">&#9670;&#160;</a></span>bco_group_reloadable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a40e8891bb52264c106441c6eae915ea6">BCO_API</a> bool bco_group_reloadable </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structbco__group__t.html">bco_group_t</a> *</td>          <td class="paramname"><span class="paramname"><em>group</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structbco__loc__t.html">bco_loc_t</a> *</td>          <td class="paramname"><span class="paramname"><em>blocker</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Check whether every member of a group can survive a code reload. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">group</td><td>the group </td></tr>
+    <tr><td class="paramname">blocker</td><td>may be <span class="tt">NULL</span>. Written only when the function returns false, for the first member that blocks the reload. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>whether it is safe to reload</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab88d4e3fe5df80fd1d7da7253aa45b15" title="Check whether a coroutine can survive a code reload.">bco_reloadable</a> </dd>
+<dd>
+<a class="el" href="#a010aec4152cb7adfca1d47a6e7bd4ee8" title="Prepare every member of a group for a code reload.">bco_group_reload_begin</a> </dd></dl>
 
 </div>
 </div>

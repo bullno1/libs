@@ -88,10 +88,29 @@ $(function() {
 Public Attributes</h2></td></tr>
 <tr class="memitem:adc0bd8ab95296489c52d9be08e7be3b1" id="r_adc0bd8ab95296489c52d9be08e7be3b1"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adc0bd8ab95296489c52d9be08e7be3b1">stack_size</a></td></tr>
 <tr class="memdesc:adc0bd8ab95296489c52d9be08e7be3b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Size of the coroutine's stack, as it was given to <a class="el" href="bco_8h.html#a313614af83ada87aaaf1f59f11a920ff">bco_mem_size</a>.  <br /></td></tr>
+<tr class="memitem:a2a113691d35da60fa23c9d6454e8dd39" id="r_a2a113691d35da60fa23c9d6454e8dd39"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structbco__group__t.html">bco_group_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2a113691d35da60fa23c9d6454e8dd39">group</a></td></tr>
+<tr class="memdesc:a2a113691d35da60fa23c9d6454e8dd39"><td class="mdescLeft">&#160;</td><td class="mdescRight">The group the coroutine would joins, see <a class="el" href="structbco__group__t.html">bco_group_t</a>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Options for <a class="el" href="bco_8h.html#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a2a113691d35da60fa23c9d6454e8dd39" name="a2a113691d35da60fa23c9d6454e8dd39"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a113691d35da60fa23c9d6454e8dd39">&#9670;&#160;</a></span>group</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structbco__group__t.html">bco_group_t</a>* bco_spawn_opts_t::group</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The group the coroutine would joins, see <a class="el" href="structbco__group__t.html">bco_group_t</a>. </p>
+<p>When this is <span class="tt">NULL</span>, the coroutine is not a member of any group. </p>
+
+</div>
+</div>
 <a id="adc0bd8ab95296489c52d9be08e7be3b1" name="adc0bd8ab95296489c52d9be08e7be3b1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adc0bd8ab95296489c52d9be08e7be3b1">&#9670;&#160;</a></span>stack_size</h2>
 
