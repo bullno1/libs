@@ -205,4 +205,30 @@ int main(int argc, const char* argv[]) {
 	// Just remember to free it once you are done
 	free(heap_coro);
 //!                                                                             [bco_mem_size]
+
+//!                                                                             [bco_group]
+	static bco_group_t group = { 0 };
+	const bco_spawn_opts_t grouped = { .stack_size = 512, .group = &group };
+	// The storage of a member starts zeroed, which reads as terminated
+	bco_t* member = calloc(1, bco_mem_size(grouped.stack_size));
+	bco_spawn_ex(member, &grouped, reloadable, 3);
+	bco_resume(member);
+
+	// The host reloads every member at once instead of keeping its own list
+	bco_loc_t group_blocker;
+	if (bco_group_reload_begin(&group)) {
+		// ... unload the old code, load the new one, fix up function pointers ...
+		bco_group_reload_end(&group);
+	} else if (!bco_group_reloadable(&group, &group_blocker)) {
+		fprintf(stderr, "%s:%d: plain yield blocks reload\n", group_blocker.file, group_blocker.line);
+	}
+
+	for (bco_t* it = bco_group_next(&group, NULL); it != NULL; it = bco_group_next(&group, it)) {
+		printf("member %p is %d\n", (void*)it, (int)bco_status(it));
+	}
+
+	// A member leaves the group when it terminates, and must do so before its storage is freed
+	bco_terminate(member);
+	free(member);
+//!                                                                             [bco_group]
 }
