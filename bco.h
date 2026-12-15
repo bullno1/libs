@@ -59,6 +59,15 @@
  * 3. Swap the code.
  * 4. Call @ref bco_reload_end on each one.
  *
+ * If there are multiple coroutines to manage, a host can spawn its coroutines
+ * into a @ref bco_group_t:
+ *
+ * 1. @ref bco_group_reloadable, reporting the blocker.
+ * 2. @ref bco_group_reload_begin, which begins every member or none.
+ * 3. Swap the code.
+ * 4. @ref bco_group_reload_end, which also accepts a group that was moved to
+ *    another address in the meantime.
+ *
  * @ref bsfn.h can be used to keep the function pointer stable across reload.
  * @see BCO_WRAPPER
  */
@@ -429,6 +438,13 @@
  *
  * Same as @ref bco_spawn but takes a @ref bco_spawn_opts_t.
  *
+ * When @ref bco_spawn_opts_t.group is set, the coroutine becomes a member of
+ * that group until it terminates.
+ *
+ * The storage must then either be zeroed or hold a terminated coroutine: a
+ * zeroed storage reads as @ref BCO_TERMINATED.
+ * Spawning over a coroutine that has not terminated fails with @ref BCO_ASSERT.
+ *
  * @param CORO the coroutine handle
  * @param OPTS pointer to a @ref bco_spawn_opts_t, can be `NULL`.
  *   It is only read during this call.
@@ -668,6 +684,29 @@ typedef enum {
 } bco_status_t;
 
 /**
+ * A set of coroutines
+ *
+ * A coroutine joins a group when it is spawned with
+ * @ref bco_spawn_opts_t.group set, or when it is copied with @ref bco_copy from
+ * a member.
+ *
+ * A group always holds exactly its live coroutines.
+ * Subcoroutines from @ref bco_call are never members: they are reloaded along
+ * with their root.
+ *
+ * Example:
+ *
+ * @snippet samples/bco.c bco_group
+ *
+ * @see bco_group_reload_begin
+ * @see bco_group_next
+ */
+typedef struct {
+	/// The most recently spawned member, `NULL` when the group is empty
+	bco_t* first;
+} bco_group_t;
+
+/**
  * Options for @ref bco_spawn_ex
  */
 typedef struct {
@@ -681,6 +720,13 @@ typedef struct {
 	 * When this is 0, the size is unknown and nothing is checked.
 	 */
 	size_t stack_size;
+
+	/**
+	 * The group the coroutine would joins, see @ref bco_group_t.
+	 *
+	 * When this is `NULL`, the coroutine is not a member of any group.
+	 */
+	bco_group_t* group;
 } bco_spawn_opts_t;
 
 /**
@@ -770,6 +816,8 @@ bco_status(bco_t* coro);
  *
  * For the copy to be safe, the destination must be at least as big as the source.
  * The copy is held to the same stack size as the source, see @ref bco_spawn_opts_t.
+ *
+ * The copy of a group member joins the same group.
  *
  * @param dst destination coroutine to copy to.
  * @param src source coroutine to copy from
@@ -878,6 +926,74 @@ bco_reload_begin(bco_t* coro);
  */
 BCO_API bool
 bco_reload_end(bco_t* coro);
+
+/**
+ * Check whether every member of a group can survive a code reload
+ *
+ * @param group the group
+ * @param blocker may be `NULL`.
+ *   Written only when the function returns false, for the first member that
+ *   blocks the reload.
+ * @return whether it is safe to reload
+ *
+ * @see bco_reloadable
+ * @see bco_group_reload_begin
+ */
+BCO_API bool
+bco_group_reloadable(bco_group_t* group, bco_loc_t* blocker);
+
+/**
+ * Prepare every member of a group for a code reload
+ *
+ * Must be called while the old code is still loaded.
+ *
+ * This is all or none: if any member is not @ref bco_reloadable, no member is
+ * touched and false is returned, in which case the reload has to be postponed.
+ *
+ * Otherwise no member may be resumed or terminated until
+ * @ref bco_group_reload_end.
+ *
+ * @param group the group
+ * @return whether every member is ready for the swap
+ *
+ * @see bco_reload_begin
+ * @see bco_group_reload_end
+ */
+BCO_API bool
+bco_group_reload_begin(bco_group_t* group);
+
+/**
+ * Finish relocating every member of a group after a code reload
+ *
+ * Must be called after @ref bco_group_reload_begin succeeded and after the
+ * members' functions have been swapped to the new build.
+ *
+ * `group` may be a copy of the group that was begun, at another address: the
+ * members are moved over to it.
+ *
+ * Each member is ended with @ref bco_reload_end, from the most recently spawned
+ * to the oldest.
+ * One whose yield point no longer exists is terminated and leaves the group.
+ *
+ * @param group the group
+ * @return whether every member found its point
+ *
+ * @see bco_reload_end
+ */
+BCO_API bool
+bco_group_reload_end(bco_group_t* group);
+
+/**
+ * Iterate over the members of a group
+ *
+ * Members are iterated from the most recently spawned to the oldest.
+ *
+ * @param group the group
+ * @param after the member to continue from, `NULL` to start from the first one
+ * @return the next member, `NULL` at the end
+ */
+BCO_API bco_t*
+bco_group_next(bco_group_t* group, bco_t* after);
 
 // Private
 
@@ -1126,6 +1242,9 @@ typedef struct {
 	size_t recv_size;
 	bool recv_ready; // A value has been delivered but not consumed yet
 	bool returned; // The last coroutine returned a value
+	bco_group_t* group;
+	bco_t* prev;
+	bco_t* next;
 } bco__root_t;
 
 #define BCO__ROOT_SIZE ((sizeof(bco__root_t) + BCO_MAX_ALIGN - 1) & ~((size_t)BCO_MAX_ALIGN - 1))
@@ -1133,6 +1252,33 @@ typedef struct {
 static inline bco__root_t*
 bco__root(bco_t* coro) {
 	return (bco__root_t*)coro->root->stack;
+}
+
+static void
+bco__link(bco_t* coro, bco_group_t* group) {
+	bco__root_t* root = bco__root(coro);
+	root->group = group;
+	root->prev = NULL;
+	root->next = group->first;
+	if (group->first != NULL) { bco__root(group->first)->prev = coro; }
+	group->first = coro;
+}
+
+static void
+bco__unlink(bco_t* coro) {
+	bco__root_t* root = bco__root(coro);
+	if (root->group == NULL) { return; }
+
+	if (root->prev != NULL) {
+		bco__root(root->prev)->next = root->next;
+	} else {
+		root->group->first = root->next;
+	}
+	if (root->next != NULL) { bco__root(root->next)->prev = root->prev; }
+
+	root->group = NULL;
+	root->prev = NULL;
+	root->next = NULL;
 }
 
 static bool
@@ -1171,6 +1317,7 @@ bco_terminate(bco_t* coro) {
 	if (coro->status != BCO_SUSPENDED) { return; }
 	if (coro->resume_point == 0) {
 		coro->status = BCO_TERMINATED;
+		if (coro->root == coro) { bco__unlink(coro); }
 		return;
 	}
 
@@ -1207,6 +1354,10 @@ bco__copy(bco_t* dst, bco_t* src, bco_t* dst_root) {
 void
 bco_copy(bco_t* dst, bco_t* src) {
 	BCO_ASSERT(src->root == src, "bco_copy can only copy a root coroutine");
+	BCO_ASSERT(
+		bco__root(src)->group == NULL || dst->status == BCO_TERMINATED,
+		"The copy of a group member must be given zeroed storage or a terminated coroutine"
+	);
 	bco__copy(dst, src, dst);
 
 	// The root block came along with the stack, only its pointers need fixing
@@ -1215,6 +1366,7 @@ bco_copy(bco_t* dst, bco_t* src) {
 		root->receiver = bco__copy_ptr(dst, src, root->receiver);
 		root->recv_at = bco__copy_ptr(dst, src, root->recv_at);
 	}
+	if (root->group != NULL) { bco__link(dst, root->group); }
 }
 
 void
@@ -1248,6 +1400,12 @@ bco__zero_vars(bco_t* coro) {
 
 void
 bco__spawn(bco_t* coro, const bco_spawn_opts_t* opts, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args) {
+	bco_group_t* group = opts != NULL ? opts->group : NULL;
+	BCO_ASSERT(
+		group == NULL || coro->status == BCO_TERMINATED,
+		"A coroutine spawned into a group must be given zeroed storage or a terminated coroutine"
+	);
+
 	coro->resume_point = 0;
 	coro->relocating = false;
 	coro->status = BCO_SUSPENDED;
@@ -1258,6 +1416,7 @@ bco__spawn(bco_t* coro, const bco_spawn_opts_t* opts, bco_t* parent, bco_fn_t fn
 		bco__root_t* root = bco__root(coro);
 		memset(root, 0, sizeof(*root));
 		root->stack_size = opts != NULL ? opts->stack_size : 0;
+		if (group != NULL) { bco__link(coro, group); }
 		coro->sp += sizeof(*root);
 	} else {
 		coro->root = parent->root;
@@ -1334,6 +1493,8 @@ bco__on_terminate(bco_t* coro) {
 		root->receiver = NULL;
 		root->recv_ready = false;
 	}
+
+	if (coro->root == coro) { bco__unlink(coro); }
 }
 
 static unsigned int
@@ -1521,6 +1682,48 @@ bco_reload_end(bco_t* coro) {
 	}
 
 	return coro->subcoro == NULL || bco_reload_end(coro->subcoro);
+}
+
+bool
+bco_group_reloadable(bco_group_t* group, bco_loc_t* blocker) {
+	for (bco_t* member = group->first; member != NULL; member = bco__root(member)->next) {
+		if (!bco_reloadable(member, blocker)) { return false; }
+	}
+	return true;
+}
+
+bool
+bco_group_reload_begin(bco_group_t* group) {
+	if (!bco_group_reloadable(group, NULL)) { return false; }
+
+	for (bco_t* member = group->first; member != NULL; member = bco__root(member)->next) {
+		bco_reload_begin(member);
+	}
+	return true;
+}
+
+bool
+bco_group_reload_end(bco_group_t* group) {
+	for (bco_t* member = group->first; member != NULL; member = bco__root(member)->next) {
+		bco__root(member)->group = group;
+	}
+
+	bool all_found = true;
+	bco_t* member = group->first;
+	while (member != NULL) {
+		bco_t* next = bco__root(member)->next;
+		if (member->relocating) {
+			all_found = bco_reload_end(member) && all_found;
+			if (next != NULL && bco__root(next)->group == NULL) { next = group->first; }
+		}
+		member = next;
+	}
+	return all_found;
+}
+
+bco_t*
+bco_group_next(bco_group_t* group, bco_t* after) {
+	return after == NULL ? group->first : bco__root(after)->next;
 }
 
 #endif
