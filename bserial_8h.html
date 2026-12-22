@@ -315,7 +315,7 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>bserial_trace</b> (<a
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Serialization library. </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
 Motivation</h2>
 <p>I need a serialization library with the following criteria:</p>
 <ul>
@@ -325,7 +325,7 @@ Motivation</h2>
 <li>Schema evolution: The structure of objects can change. New keys can be added/removed/reordered. Existing keys can have their type changed. Old serialization files must still be compatible with newer versions.</li>
 <li>Fixed allocation: It should allocate a fixed amount of memory upfront. The memory complexity only depends on how deep the object tree can be, not how wide it is. There is always a bound check and invalid data is rejected.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md7"></a>
 Design</h2>
 <p>There are several layers:</p>
 <ul>
@@ -339,7 +339,7 @@ Design</h2>
 <p class="startli"><span class="tt"><a class="el" href="#a1317dc2f8757b4a728a7f7b101c21ff4" title="How much memory is required for the serialization context.">bserial_ctx_mem_size</a></span> is used to retrieve the fixed memory size needed for serialization/deserialization. Then <span class="tt"><a class="el" href="#a0bda2e436ef436feab6b8eb1d5542d7c" title="Initialize a serialization context.">bserial_make_ctx</a></span> will be used to construct the context. Either an input stream or an output stream must be provided.</p>
 </li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md7"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
 Structured serialization</h2>
 <p>The supported data types are:</p>
 <ul>
@@ -352,12 +352,12 @@ Structured serialization</h2>
 <li>Table: a collection of elements Unlike array, each element must be a record. All records must have the same schema. The storage is optimized for storing repeated records of the same type.</li>
 </ul>
 <p>All data types are generally stored as <span class="tt">[tag][payload]</span>. Variable length types like array or table are stored as <span class="tt">[tag][length][payload]</span>. The type tag is needed to facilitate skipping over unknown data that is not described in the serialization code.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md9"></a>
 Error handling</h3>
 <p><span class="tt"><a class="el" href="#a96e7bd6b140b4881d2d5757a5bcbffbc" title="Helper macro to check for IO status and return on error.">BSERIAL_CHECK_STATUS</a></span> should be used on all functions that returns <span class="tt"><a class="el" href="#a53882609fbb8d070dda12f9a2e501e3b" title="IO status.">bserial_status_t</a></span>. This ensures that the code returns as soon as possible when error is encountered.</p>
 <p>However, error is also "sticky". As soon as a <span class="tt"><a class="el" href="#a38ebcbf7776e35a4837e45d9fbc96e79" title="Serialization context.">bserial_ctx_t</a></span> encounters an error, all subsequent operations are noop. This allows user code to trace the error with <span class="tt"><a class="el" href="#a287c2ecd7505242af08d9ace5fa66516" title="Trace the error context during serialization.">bserial_trace</a></span>.</p>
 <p>TODO: Improve <span class="tt"><a class="el" href="#a287c2ecd7505242af08d9ace5fa66516" title="Trace the error context during serialization.">bserial_trace</a></span>.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md9"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md10"></a>
 Record</h3>
 <p>Much of this library deals with reading and writing records in a backward compatible manner and allow for structural changes. The serialization code for a struct must have the following form:</p>
 <div class="fragment"><div class="line"><a class="code hl_enumeration" href="#a53882609fbb8d070dda12f9a2e501e3b">bserial_status_t</a></div>
@@ -416,7 +416,7 @@ Record</h3>
 <p>The serialization code cannot be naively executed in order.</p>
 <p>The outer <span class="tt">while</span> loop allows the library to run mulitple passes through the structure. This allows it to, for example, store the keys separately from the values.</p>
 <p>The inner <span class="tt">if</span> conditions allow the library to conditionally execute the value serialization code. This allows it to reorder and toggle the execution of each field. This can arguably be done with a function table where each key is a field name and each value is a serialization function. However, it is much less ergonomic to do in C. Even in C++, there are concerns about where the captures and the function table itself is allocated. This violates the library's goal of fixed allocation. In the common cases (code and data perfectly matches), the field clauses will most likely be executed in order anyway. Thus there should not be much overhead. Even with some omitted fields (due to newly introduced fields in code), given that all records in a table must have the same schema, the branches should be perfectly predictable. e.g: "foo" is always executed and "bar" is always skipped.</p>
-<h4 class="doxsection"><a class="anchor" id="autotoc_md10"></a>
+<h4 class="doxsection"><a class="anchor" id="autotoc_md11"></a>
 Compatible type change</h4>
 <p>The above structure allows us to deal with compatible structural changes:</p>
 <ul>
@@ -430,7 +430,7 @@ Compatible type change</h4>
 <p class="startli">The loop would only have to run more than twice when the program has to read serialized data from a previous version where fields have a different order. This can be somewhat mitigated by only adding code for new fields at the end of the serialization function.</p>
 </li>
 </ul>
-<h4 class="doxsection"><a class="anchor" id="autotoc_md11"></a>
+<h4 class="doxsection"><a class="anchor" id="autotoc_md12"></a>
 Incompatible type change</h4>
 <p>Suppose that we have the following struct:</p>
 <div class="fragment"><div class="line"><span class="keyword">typedef</span> <span class="keyword">struct </span>{</div>
@@ -468,7 +468,7 @@ Incompatible type change</h4>
 <div class="ttc" id="abserial_8h_html_a9efe4064847e35223ecbaa17e59da6d1"><div class="ttname"><a href="#a9efe4064847e35223ecbaa17e59da6d1">bserial_mode</a></div><div class="ttdeci">bserial_mode_t bserial_mode(bserial_ctx_t *ctx)</div><div class="ttdoc">Get the current serialization mode.</div></div>
 <div class="ttc" id="abserial_8h_html_aa72d84b2b1108e2128281caab136bd8ba7eb9e8a1b996d240a327695da0e6c031"><div class="ttname"><a href="#aa72d84b2b1108e2128281caab136bd8ba7eb9e8a1b996d240a327695da0e6c031">BSERIAL_MODE_READ</a></div><div class="ttdeci">@ BSERIAL_MODE_READ</div><div class="ttdoc">Reading.</div><div class="ttdef"><b>Definition</b> bserial.h:530</div></div>
 </div><!-- fragment --><p>Versioning can thus, be done per field instead of per record. This should make backward-compatible schema change relatively painless.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md12"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md13"></a>
 Enum</h3>
 <p>An enum is stored as a symbol: the name of the active variant. Like record keys, the names are declared in the serialization code and the library matches the stream against them. No lookup table is stored in the stream and the numeric values of the C enum never leave the program, so they can be renumbered or reordered freely.</p>
 <div class="fragment"><div class="line"><span class="keyword">typedef</span> <span class="keyword">enum</span> {</div>
@@ -500,7 +500,7 @@ Enum</h3>
 <div class="line">    <a class="code hl_define" href="#a02aa27ef3ee671f16da3c9ba41b6ab5d">BSERIAL_VARIANT</a>(ctx, SHAPE_SQUARE);</div>
 <div class="line">}</div>
 <div class="ttc" id="abserial_8h_html_ad518ed4099429db4ddae3054a90f6874"><div class="ttname"><a href="#ad518ed4099429db4ddae3054a90f6874">bserial_variant</a></div><div class="ttdeci">bserial_status_t bserial_variant(bserial_ctx_t *ctx, const char *name, uint64_t len, int value)</div><div class="ttdoc">Declare a variant of an enum.</div></div>
-</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md13"></a>
+</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md14"></a>
 Variable length types</h3>
 <p>Beside the initial fixed-size memory buffer passed to <span class="tt"><a class="el" href="#a0bda2e436ef436feab6b8eb1d5542d7c" title="Initialize a serialization context.">bserial_make_ctx</a></span>, the library does not allocate any more memory. For variable-length data types such as table or array, user code has to make their own decision. In general, fixed allocation is encouraged and it is always important to enforce a hard limit on length. However, when dynamic size is needed something like this can be used:</p>
 <div class="fragment"><div class="line"><a class="code hl_enumeration" href="#a53882609fbb8d070dda12f9a2e501e3b">bserial_status_t</a></div>
@@ -529,11 +529,11 @@ Variable length types</h3>
 <li>Loop through elements and serialize them.</li>
 </ol>
 <p>Lengths, like <span class="tt"><a class="el" href="#a7d488368f2ebd0beefea7801a872f375" title="Read/write an integer of any type.">bserial_any_int</a></span>, accept a pointer to any integer type. They are widened to 64 bits on the wire. A negative length on write or a length that does not fit in the variable on read is an error. The <span class="tt">_u64</span> variants such as <span class="tt"><a class="el" href="#a7ccebaf359b8e269539971ae5d0efd18" title="Read/write an array.">bserial_array_u64</a></span> are the underlying functions.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md14"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
 Table</h3>
 <p><span class="tt"><a class="el" href="#afeb26b8c4c541f98593fa2970754a1f3" title="Read/write an array.">bserial_array</a></span> and <span class="tt"><a class="el" href="#ad7535618a109001ee8e8b9fbd60d14fe" title="Read/write a table.">bserial_table</a></span> have the same signature. The only requirement for <span class="tt"><a class="el" href="#ad7535618a109001ee8e8b9fbd60d14fe" title="Read/write a table.">bserial_table</a></span> is that all subsequent elements must be records of the same type: same set of keys and values must have the same type. The storage optimization is done automatically.</p>
 <p>Internally, the keys are only written once at the beginning of the table. Then, all values of all rows are stored packed without separators.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md16"></a>
 String encoding validation</h3>
 <p>This is considered to be out of scope. However, it is not difficult to create a helper in user code:</p>
 <div class="fragment"><div class="line"><a class="code hl_enumeration" href="#a53882609fbb8d070dda12f9a2e501e3b">bserial_status_t</a></div>
@@ -553,7 +553,7 @@ String encoding validation</h3>
 <div class="line">}</div>
 <div class="ttc" id="abserial_8h_html_a59ba430636a464f8d8644792f3d52bc3"><div class="ttname"><a href="#a59ba430636a464f8d8644792f3d52bc3">bserial_blob_body</a></div><div class="ttdeci">bserial_status_t bserial_blob_body(bserial_ctx_t *ctx, char *buf)</div><div class="ttdoc">Read/write a binary blob&#39;s body.</div></div>
 <div class="ttc" id="abserial_8h_html_a70742ca8ccd51945da6c3fb090da2138"><div class="ttname"><a href="#a70742ca8ccd51945da6c3fb090da2138">bserial_blob_header</a></div><div class="ttdeci">#define bserial_blob_header(ctx, len)</div><div class="ttdoc">Read/write a binary blob&#39;s header.</div><div class="ttdef"><b>Definition</b> bserial.h:871</div></div>
-</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md16"></a>
+</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md17"></a>
 Variant/tagged union types</h3>
 <p>There is no built-in support for these types. However, they could be emulated with an array where:</p>
 <ul>
@@ -578,7 +578,7 @@ Variant/tagged union types</h3>
 <div class="line">    }</div>
 <div class="line">}</div>
 </div><!-- fragment --><p>Record is not appropriate for this usecase as fields in records are unordered. There is no guarantee that the type field will be read before the payload fields.</p>
-<h3 class="doxsection"><a class="anchor" id="autotoc_md17"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md18"></a>
 Associative map</h3>
 <p>Record is optimized for serializing a fixed set of keys and it is not suitable for associative map types such as hashtable. Instead, a table should be used:</p>
 <div class="fragment"><div class="line"><a class="code hl_enumeration" href="#a53882609fbb8d070dda12f9a2e501e3b">bserial_status_t</a></div>

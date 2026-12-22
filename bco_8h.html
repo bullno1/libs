@@ -123,6 +123,12 @@ Macros</h2></td></tr>
 <tr class="memdesc:aba97ef824b711ed65c83fc6e387f3d04"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forward declare a coroutine function with internal linkage.  <br /></td></tr>
 <tr class="memitem:a3838f831728cdef8eed14920a31e1673" id="r_a3838f831728cdef8eed14920a31e1673"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3838f831728cdef8eed14920a31e1673">bco_impl</a>(NAME)</td></tr>
 <tr class="memdesc:a3838f831728cdef8eed14920a31e1673"><td class="mdescLeft">&#160;</td><td class="mdescRight">Implement a coroutine function that was previously forward declared.  <br /></td></tr>
+<tr class="memitem:ab34d3a4c40a29f4b1a597f3a3b2f3dcd" id="r_ab34d3a4c40a29f4b1a597f3a3b2f3dcd"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd">bco_ref_type</a>(RET,  TYPE, ...)</td></tr>
+<tr class="memdesc:ab34d3a4c40a29f4b1a597f3a3b2f3dcd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Declare a coroutine ref type.  <br /></td></tr>
+<tr class="memitem:a94267ccc24b0d568ed4d47270d7283b2" id="r_a94267ccc24b0d568ed4d47270d7283b2"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94267ccc24b0d568ed4d47270d7283b2">bco_ref</a>(TYPE,  NAME)</td></tr>
+<tr class="memdesc:a94267ccc24b0d568ed4d47270d7283b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Make a ref to a coroutine.  <br /></td></tr>
+<tr class="memitem:a0ba96d91f25d613505a7d3f381d4f51b" id="r_a0ba96d91f25d613505a7d3f381d4f51b"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a>(REF)</td></tr>
+<tr class="memdesc:a0ba96d91f25d613505a7d3f381d4f51b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Use a coroutine ref in place of a coroutine name.  <br /></td></tr>
 <tr class="memitem:a423d1d00af72206b6a9d45322674066b" id="r_a423d1d00af72206b6a9d45322674066b"><td class="memItemLeft" align="right" valign="top"><a id="a423d1d00af72206b6a9d45322674066b" name="a423d1d00af72206b6a9d45322674066b"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>bco_arg</b>(NAME)</td></tr>
 <tr class="memdesc:a423d1d00af72206b6a9d45322674066b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Access an argument from a coroutine's body. <br /></td></tr>
@@ -232,6 +238,9 @@ Messaging</h2>
 <p>This is a rendezvous, not a mailbox: a send is only accepted while the coroutine is suspended at a matching <a class="el" href="#a6761d943e8c1594f8335525d36942f26">bco_recv</a> and nothing has been delivered yet. Otherwise <a class="el" href="#acddc261b5f0441ff6fb1ba9edc02bc38">bco_send</a> returns false and leaves the value untouched, so the sender can decide whether to drop it, keep the latest or queue it. A freshly spawned coroutine has not reached its receive yet, so resume it once before sending.</p>
 <p>Sending never runs coroutine code. The value is only picked up on the next <a class="el" href="#ab4aaf11162454e43a2c420ac98b04b5b">bco_resume</a>. Until then, resuming a waiting coroutine returns <a class="el" href="#a002f80be001293f8e6e2134fbe4e8688ac9709d9c51b29b538b12b9ca2a20ecde">BCO_SUSPENDED</a> without entering it.</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
+Indirect calls</h2>
+<p>To make an indirect call, declare a ref type with <a class="el" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd">bco_ref_type</a>. It is to a coroutine what a function pointer type is to a function. <a class="el" href="#a94267ccc24b0d568ed4d47270d7283b2">bco_ref</a> makes a ref out of any coroutine with a matching signature and <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> lets a ref stand wherever a coroutine name is expected.</p>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Hot reload</h2>
 <p>A plain <a class="el" href="#a2baf5f05f2b196742c0bcb92cfdb99b9">bco_yield</a> is identified by its line number, which changes whenever the source is edited. To survive a code reload, park the coroutine at a named point instead: declare the names with <a class="el" href="#acd40573415af9b5518039f1ec94bba27">bco_yield_points</a> and prefix the <a class="el" href="#a2baf5f05f2b196742c0bcb92cfdb99b9">bco_yield</a>, <a class="el" href="#abe1a1b9715da4d39caabc85b243dde34">bco_join</a> or <a class="el" href="#a06625dcae87fbf16664551b2532f1f0d">bco_call</a> with <a class="el" href="#ab5f7a234b5b71bba6fd3c0fcbeee8a95">bco_at</a>.</p>
 <p>The host then drives a reload as follows:</p>
@@ -275,7 +284,7 @@ Hot reload</h2>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a>(RET, NAME, __VA_ARGS__); \</div>
 <div class="line">    bco_impl(NAME)</div>
-<div class="ttc" id="abco_8h_html_a4b65f6523ab95c890b0f6221b4b3c0e3"><div class="ttname"><a href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a></div><div class="ttdeci">#define bco_decl(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function without implementing it.</div><div class="ttdef"><b>Definition</b> bco.h:166</div></div>
+<div class="ttc" id="abco_8h_html_a4b65f6523ab95c890b0f6221b4b3c0e3"><div class="ttname"><a href="#a4b65f6523ab95c890b0f6221b4b3c0e3">bco_decl</a></div><div class="ttdeci">#define bco_decl(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function without implementing it.</div><div class="ttdef"><b>Definition</b> bco.h:173</div></div>
 </div><!-- fragment -->
 <p>Declare and implement a coroutine function. </p>
 <p>Arguments should preferably be passed by value so they are copied into the coroutine's private stack. If there is any pointers, they should have their lifetime last for the entire execution of the coroutine.</p>
@@ -422,7 +431,7 @@ Hot reload</h2>
 <p>The subcoroutine returned value, if any, is discarded. Use <a class="el" href="#a412914c595592a8bfd073ac97379ec4b">bco_call_result</a> instead if it is of interest.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> </td></tr>
     <tr><td class="paramname">...</td><td>arguments to pass to the function</td></tr>
   </table>
   </dd>
@@ -463,7 +472,7 @@ Hot reload</h2>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">VAR</td><td>name of the coroutine variable to receive the value </td></tr>
-    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> </td></tr>
     <tr><td class="paramname">...</td><td>arguments to pass to the function</td></tr>
   </table>
   </dd>
@@ -562,6 +571,35 @@ Hot reload</h2>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a1215887718b26208a22818628dc39283" title="Declare and implement a coroutine function with internal linkage.">bco_static</a> </dd>
 <dd>
 <a class="el" href="#a4b65f6523ab95c890b0f6221b4b3c0e3" title="Forward declare a coroutine function without implementing it.">bco_decl</a> </dd></dl>
+
+</div>
+</div>
+<a id="a0ba96d91f25d613505a7d3f381d4f51b" name="a0ba96d91f25d613505a7d3f381d4f51b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0ba96d91f25d613505a7d3f381d4f51b">&#9670;&#160;</a></span>bco_deref</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define bco_deref</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>REF</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Use a coroutine ref in place of a coroutine name. </p>
+<p>This is accepted wherever a coroutine name is: <a class="el" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a>, <a class="el" href="#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>, <a class="el" href="#a06625dcae87fbf16664551b2532f1f0d">bco_call</a>, <a class="el" href="#a412914c595592a8bfd073ac97379ec4b">bco_call_result</a> and <a class="el" href="#a055291ac3922186dc33dc0057c389313">bco_result</a>. It is only valid there.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">REF</td><td>the coroutine ref</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd" title="Declare a coroutine ref type.">bco_ref_type</a> </dd>
+<dd>
+<a class="el" href="#a94267ccc24b0d568ed4d47270d7283b2" title="Make a ref to a coroutine.">bco_ref</a> </dd></dl>
 
 </div>
 </div>
@@ -704,6 +742,114 @@ Hot reload</h2>
 
 </div>
 </div>
+<a id="a94267ccc24b0d568ed4d47270d7283b2" name="a94267ccc24b0d568ed4d47270d7283b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a94267ccc24b0d568ed4d47270d7283b2">&#9670;&#160;</a></span>bco_ref</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define bco_ref</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>TYPE</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>NAME</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Make a ref to a coroutine. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">TYPE</td><td>a type declared with <a class="el" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd">bco_ref_type</a> </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of a coroutine function </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>a ref of type <span class="tt">TYPE</span></dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd" title="Declare a coroutine ref type.">bco_ref_type</a> </dd>
+<dd>
+<a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b" title="Use a coroutine ref in place of a coroutine name.">bco_deref</a> </dd></dl>
+
+</div>
+</div>
+<a id="ab34d3a4c40a29f4b1a597f3a3b2f3dcd" name="ab34d3a4c40a29f4b1a597f3a3b2f3dcd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd">&#9670;&#160;</a></span>bco_ref_type</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define bco_ref_type</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>RET</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>TYPE</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em></em></span>...&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Declare a coroutine ref type. </p>
+<p>A ref is to a coroutine what a function pointer is to a function: a value that selects, at runtime, which coroutine to spawn or call. It is as small as a pointer and can be stored, copied, passed as a coroutine argument or kept in a coroutine variable.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">RET</td><td>the return type, <span class="tt">void</span> when the coroutine does not return a value </td></tr>
+    <tr><td class="paramname">TYPE</td><td>the name for the ref type </td></tr>
+    <tr><td class="paramname">...</td><td>argument list with up to 6 arguments.</td></tr>
+  </table>
+  </dd>
+</dl>
+<p>Example:</p>
+<div class="fragment"><div class="line"><span class="comment">// Declare a ref type like a coroutine</span></div>
+<div class="line"><a class="code hl_define" href="#ab34d3a4c40a29f4b1a597f3a3b2f3dcd">bco_ref_type</a>(hit_t, roll_fn, <span class="keywordtype">int</span> strength);</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">// Another coroutine with that signature, the argument name does not have to match</span></div>
+<div class="line"><a class="code hl_define" href="#a4cf70c3688aa66a48290b8b152706dba">bco</a>(hit_t, roll_crit, <span class="keywordtype">int</span> power) {</div>
+<div class="line">    <a class="code hl_define" href="#a030c8ca86fc9e9e345a14c25c1e35a3b">bco_begin</a></div>
+<div class="line">    <a class="code hl_define" href="#a0459405c682202874173e0da2011e098">bco_return</a>({ .damage = <a class="code hl_define" href="#a423d1d00af72206b6a9d45322674066b">bco_arg</a>(power) * 10 });</div>
+<div class="line">    <a class="code hl_define" href="#a5eccac09e99e2c67746cd1ffc0563000">bco_end</a></div>
+<div class="line">}</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">// A ref is an ordinary value: here the caller decides how the hit is rolled</span></div>
+<div class="line"><a class="code hl_define" href="#a4cf70c3688aa66a48290b8b152706dba">bco</a>(<span class="keywordtype">void</span>, attack_with, roll_fn roll, <span class="keywordtype">int</span> strength) {</div>
+<div class="line">    <a class="code hl_define" href="#a8f050128aadebc9a8a6a1313221f8341">bco_vars</a>(hit_t hit;)</div>
+<div class="line">    <a class="code hl_define" href="#a030c8ca86fc9e9e345a14c25c1e35a3b">bco_begin</a></div>
+<div class="line">    <span class="comment">// bco_deref stands wherever a coroutine name is expected.</span></div>
+<div class="line">    <span class="comment">// Nothing is bound to the ref, every argument is given here.</span></div>
+<div class="line">    <a class="code hl_define" href="#a412914c595592a8bfd073ac97379ec4b">bco_call_result</a>(hit, <a class="code hl_define" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a>(<a class="code hl_define" href="#a423d1d00af72206b6a9d45322674066b">bco_arg</a>(roll)), <a class="code hl_define" href="#a423d1d00af72206b6a9d45322674066b">bco_arg</a>(strength));</div>
+<div class="line">    <a class="code hl_define" href="#a06625dcae87fbf16664551b2532f1f0d">bco_call</a>(subcoro, <a class="code hl_define" href="#acd5a413669eacaf6151e74a5dc101b18">bco_var</a>(hit).damage);</div>
+<div class="line">    <a class="code hl_define" href="#a5eccac09e99e2c67746cd1ffc0563000">bco_end</a></div>
+<div class="line">}</div>
+</div><!-- fragment --><p>The host side:</p>
+<div class="fragment"><div class="line">    <span class="comment">// Any coroutine with the same return and argument types can be referred to</span></div>
+<div class="line">    roll_fn rolls[2];</div>
+<div class="line">    rolls[0] = <a class="code hl_define" href="#a94267ccc24b0d568ed4d47270d7283b2">bco_ref</a>(roll_fn, roll_hit);</div>
+<div class="line">    rolls[1] = <a class="code hl_define" href="#a94267ccc24b0d568ed4d47270d7283b2">bco_ref</a>(roll_fn, roll_crit);</div>
+<div class="line">    <a class="code hl_define" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a>(coro, attack_with, rolls[1], 3);</div>
+<div class="line">    <span class="keywordflow">while</span> (<a class="code hl_function" href="#a7053ed69452005accda746e0e1c0770d">bco_status</a>(coro) != <a class="code hl_enumvalue" href="#a002f80be001293f8e6e2134fbe4e8688a8e8c59d07d04389c0c7267a149cafc75">BCO_TERMINATED</a>) { <a class="code hl_function" href="#ab4aaf11162454e43a2c420ac98b04b5b">bco_resume</a>(coro); }</div>
+<div class="line"> </div>
+<div class="line">    <span class="comment">// The host can spawn through a ref too, and read what the coroutine returned</span></div>
+<div class="line">    <a class="code hl_define" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a>(coro, <a class="code hl_define" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a>(rolls[0]), 3);</div>
+<div class="line">    <span class="keywordflow">while</span> (<a class="code hl_function" href="#a7053ed69452005accda746e0e1c0770d">bco_status</a>(coro) != <a class="code hl_enumvalue" href="#a002f80be001293f8e6e2134fbe4e8688a8e8c59d07d04389c0c7267a149cafc75">BCO_TERMINATED</a>) { <a class="code hl_function" href="#ab4aaf11162454e43a2c420ac98b04b5b">bco_resume</a>(coro); }</div>
+<div class="line">    hit_t* ref_rolled = <a class="code hl_define" href="#a055291ac3922186dc33dc0057c389313">bco_result</a>(coro, <a class="code hl_define" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a>(rolls[0]));</div>
+<div class="line">    <span class="keywordflow">if</span> (ref_rolled != NULL) { printf(<span class="stringliteral">&quot;damage %d\n&quot;</span>, ref_rolled-&gt;damage); }</div>
+</div><!-- fragment --><dl class="section see"><dt>See also</dt><dd><a class="el" href="#a94267ccc24b0d568ed4d47270d7283b2" title="Make a ref to a coroutine.">bco_ref</a> </dd>
+<dd>
+<a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b" title="Use a coroutine ref in place of a coroutine name.">bco_deref</a> </dd></dl>
+
+</div>
+</div>
 <a id="a055291ac3922186dc33dc0057c389313" name="a055291ac3922186dc33dc0057c389313"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a055291ac3922186dc33dc0057c389313">&#9670;&#160;</a></span>bco_result</h2>
 
@@ -724,11 +870,12 @@ Hot reload</h2>
 </div><div class="memdoc">
 
 <p>Read the value a coroutine returned. </p>
-<p><span class="tt">NAME</span> must be the entry function the coroutine was spawned with. The value stays readable until the storage is recycled or overwritten by <a class="el" href="#a306236fdd099d61cce15b4609ab07ac0">bco_copy</a>.</p>
+<p><span class="tt">NAME</span> must be the entry function the coroutine was spawned with, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> of a ref to it. The value stays readable until the storage is recycled or overwritten by <a class="el" href="#a306236fdd099d61cce15b4609ab07ac0">bco_copy</a>.</p>
+<dl class="section remark"><dt>Remarks</dt><dd>Known limitation: Spawning a coroutine in one source file and reading its result in another is an error. To work around it, the spawning compilation unit could provide a wrapper function that reads the result.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">CORO</td><td>the coroutine handle given to <a class="el" href="#a95a0b45b11c13b3216be867560da443b">bco_spawn</a> </td></tr>
-    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> </td></tr>
   </table>
   </dd>
 </dl>
@@ -920,7 +1067,7 @@ Hot reload</h2>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">CORO</td><td>the coroutine handle </td></tr>
-    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> </td></tr>
     <tr><td class="paramname">...</td><td>arguments to pass to the function</td></tr>
   </table>
   </dd>
@@ -972,7 +1119,7 @@ Hot reload</h2>
   <table class="params">
     <tr><td class="paramname">CORO</td><td>the coroutine handle </td></tr>
     <tr><td class="paramname">OPTS</td><td>pointer to a <a class="el" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a>, can be <span class="tt">NULL</span>. It is only read during this call. </td></tr>
-    <tr><td class="paramname">NAME</td><td>name of the entry function </td></tr>
+    <tr><td class="paramname">NAME</td><td>name of the entry function, or a <a class="el" href="#a0ba96d91f25d613505a7d3f381d4f51b">bco_deref</a> </td></tr>
     <tr><td class="paramname">...</td><td>arguments to pass to the function</td></tr>
   </table>
   </dd>
@@ -1008,7 +1155,7 @@ Hot reload</h2>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a>(RET, NAME, __VA_ARGS__); \</div>
 <div class="line">    bco_impl(NAME)</div>
-<div class="ttc" id="abco_8h_html_aba97ef824b711ed65c83fc6e387f3d04"><div class="ttname"><a href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a></div><div class="ttdeci">#define bco_decl_static(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function with internal linkage.</div><div class="ttdef"><b>Definition</b> bco.h:184</div></div>
+<div class="ttc" id="abco_8h_html_aba97ef824b711ed65c83fc6e387f3d04"><div class="ttname"><a href="#aba97ef824b711ed65c83fc6e387f3d04">bco_decl_static</a></div><div class="ttdeci">#define bco_decl_static(RET, NAME,...)</div><div class="ttdoc">Forward declare a coroutine function with internal linkage.</div><div class="ttdef"><b>Definition</b> bco.h:191</div></div>
 </div><!-- fragment -->
 <p>Declare and implement a coroutine function with internal linkage. </p>
 <p>Same as <a class="el" href="#a4cf70c3688aa66a48290b8b152706dba">bco</a> but the coroutine function is private to the enclosing source file, so its name will not collide with a coroutine of the same name in another one.</p>

@@ -381,11 +381,11 @@ const <a class="el" href="structbent__prefab__entry__t.html">bent_prefab_entry_t
 <div class="textblock"><p>Entity component system with automatic registration and hot reloading suppport. </p>
 <p>Components and systems are automatically registered with the help of <a class="el" href="autolist_8h.html">autolist.h</a>. When a hot reload solution such as <a href="https://github.com/bullno1/remodule">remodule</a>, is used changes to component or system definitions will be detected and the system will be updated automatically.</p>
 <dl class="section remark"><dt>Remarks</dt><dd>Not all properites can be hot-reloaded. They will be clearly marked as such in the following sections.</dd></dl>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md19"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md20"></a>
 Queries</h2>
 <p>A <a class="el" href="#a0176a90859d6e940929f23a400e610e4">query</a> is the list of every live entity that has all of some components and none of some others, kept up to date by the world.</p>
 <p>Use <a class="el" href="#a98167ba0f151020e41d695a19879c5e4">BENT_FOREACH_MATCH</a> to walk the matching entities without registering a system.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md20"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md21"></a>
 Prefabs</h2>
 <p>A <a class="el" href="#aa67229382b5477f43c55c18c3e545687">BENT_PREFAB</a> is a list of components with their initializers. <a class="el" href="#a6e8e8671ad41b1472f53bfff8cffaf07">bent_create_from</a> creates an entity from a prefab in one go: systems are notified once, after every component is added. Their <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> callbacks see the complete entity. A prefab kept at file scope can be created from repeatedly. <a class="el" href="#a8c55deceacc58c2a2a6148574a2fcb08">bent_add_from</a> applies a prefab to an existing entity.</p>
 <p>Example: </p><div class="fragment"><div class="line">    <a class="code hl_struct" href="structbent__t.html">bent_t</a> goblin = <a class="code hl_function" href="#a6e8e8671ad41b1472f53bfff8cffaf07">bent_create_from</a>(world, <a class="code hl_define" href="#aa67229382b5477f43c55c18c3e545687">BENT_PREFAB</a>(</div>
@@ -410,7 +410,7 @@ Prefabs</h2>
 <div class="line">        <a class="code hl_define" href="#a675e11906302028e0663a77f7feb41a0">BENT_PREFAB_BASE</a>(rat),</div>
 <div class="line">        <a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(tag)  <span class="comment">// The rat has none, so this one is added</span></div>
 <div class="line">    ));</div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md21"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md22"></a>
 Serialization</h2>
 <p>The library does not pick a format. It exposes helpers so the host can use any serialization method:</p>
 <ul>
@@ -419,7 +419,7 @@ Serialization</h2>
 <li><a class="el" href="#a7ed00ee9e6fdcb84e4786a694c42140b">bent_begin_load</a>, <a class="el" href="#aebfff15590dbfd111eee737cd7c9699f">bent_reserve</a>, <a class="el" href="#a54006e6cbafa9db6e3f68c5bef8c2e6f">bent_restore</a> and <a class="el" href="#a6b68b55a84f7c350b6e88e3576a52d00">bent_end_load</a> rebuild a world. Systems are not notified until <a class="el" href="#a6b68b55a84f7c350b6e88e3576a52d00">bent_end_load</a>, so their callbacks only ever see complete entities.</li>
 </ul>
 <p>Each component type declares how it takes part through <a class="el" href="structbent__comp__def__t.html#a5ad1bb30b1ee1cc43d8538a43fc5234f">bent_comp_def_t::serialize</a> or <a class="el" href="#a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32">BENT_COMP_TRANSIENT</a>. A component with data that declares nothing is a mistake and <a class="el" href="#ae076ca8a499fac1ef4c669030d2e37e4">bent_unserializable_comp</a> reports it. A tag component is saved by presence alone.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md22"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md23"></a>
 Messages</h2>
 <p>A message is a plain struct sent to an entity. It is delivered to every system that has a <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handler</a> for it and <a class="el" href="#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a> the entity. The sender does not know who is interested.</p>
 <p><a class="el" href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a> declares a message type, <a class="el" href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a> constructs one and <a class="el" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a> delivers it. <a class="el" href="#a4eec78820eca00aa18160f1cbf902325">bent_broadcast</a> delivers a message that is about no entity in particular to every system that handles it. Delivery follows the same rule as the <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> and <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">remove</a> callbacks: immediate from ordinary code, queued when sent from inside a callback until the outermost callback returns.</p>

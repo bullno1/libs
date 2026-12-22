@@ -232,7 +232,7 @@ Variables</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Type-safe formatting and localization. </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md23"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md24"></a>
 Printing</h2>
 <p><a class="el" href="#a4a80a86156e81d60c66cafd0360df893">bfmt_print</a> writes its arguments one after another, picking a formatter for each from its type:</p>
 <div class="fragment"><div class="line"><span class="keywordtype">int</span> num_files = ...;</div>
@@ -240,7 +240,7 @@ Printing</h2>
 <div class="ttc" id="abfmt_8h_html_a9b83478d4762ea5f06c0a3b96a6ef76a"><div class="ttname"><a href="#a9b83478d4762ea5f06c0a3b96a6ef76a">bfmt_stdout</a></div><div class="ttdeci">bfmt_stream_t * bfmt_stdout</div><div class="ttdoc">A stream writing to stdout.</div></div>
 <div class="ttc" id="abfmt_8h_html_ad59e898a1017ac9d139a50232351e7b7"><div class="ttname"><a href="#ad59e898a1017ac9d139a50232351e7b7">bfmt_println</a></div><div class="ttdeci">#define bfmt_println(OUT,...)</div><div class="ttdoc">Same as bfmt_print, followed by a newline.</div><div class="ttdef"><b>Definition</b> bfmt.h:294</div></div>
 </div><!-- fragment --><p>An argument may be wrapped in <a class="el" href="#a845dd51beb7e85c228e9ea0309f8c141">bfmt</a> to give it formatting options. Alternatively, use <a class="el" href="#aebfcf3015c840e7ab77cc266d6c19d43">bfmt_with</a> to format it with a specific formatter. Types of your own are printed natively once listed in <a class="el" href="#ad31c33ed756d37d4c125e8a997204d19">BFMT_USER_TYPES</a>.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md24"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md25"></a>
 Localization</h2>
 <p><a class="el" href="#a7b7fba3a2cdc07c7e2ccb0774518811b">bfmt_translate</a> takes the same kind of arguments but tags each value with a name using one of <a class="el" href="#aa9e611cb25ef5a00483bc0a34d426231">bfmt_named</a>, <a class="el" href="#a27104b487d365a9c26a3ec3e41f95965">bfmt_plural</a>, <a class="el" href="#a30adfdcfd7471cec6ccb5e3cfb14bfa2">bfmt_ordinal</a> and <a class="el" href="#a916da5cff034e49178017fce0e7eb91f">bfmt_select</a>, like this:</p>
 <div class="fragment"><div class="line"><a class="code hl_define" href="#a7b7fba3a2cdc07c7e2ccb0774518811b">bfmt_translate</a>(</div>
@@ -253,20 +253,20 @@ Localization</h2>
 <div class="ttc" id="abfmt_8h_html_aa9e611cb25ef5a00483bc0a34d426231"><div class="ttname"><a href="#aa9e611cb25ef5a00483bc0a34d426231">bfmt_named</a></div><div class="ttdeci">#define bfmt_named(NAME, VALUE)</div><div class="ttdoc">A named value in a translatable text.</div><div class="ttdef"><b>Definition</b> bfmt.h:655</div></div>
 </div><!-- fragment --><p>The arguments are assembled at compile time into a template in the <a href="https://unicode-org.github.io/icu/userguide/format_parse/messages/">ICU MessageFormat</a> syntax. In the above example, that would be: <span class="tt">Copied {num_files, plural, one{# file} other{# files}} to {path}</span>. That template is both the key looked up in the <a class="el" href="structbfmt__locale__t.html">bfmt_locale_t</a> and the text a translator works from. A translation may reorder the arguments, add the plural categories of its language or turn a plain argument into a plural.</p>
 <p>Text to render later, such as a table of menu labels, is declared with <a class="el" href="#a7da97cbf09b96da0ee6cc17f2fd8b58b">bfmt_text</a> and rendered with <a class="el" href="#ad44e3b6ce4e35bb99bf5825c9db0c9b4">bfmt_translate_text</a>. For values, use <a class="el" href="#a2b851b96930e0ab17e8ca70feb81752b">bfmt_unbound</a> as a stand in.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md25"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md26"></a>
 Templating without localization</h2>
 <p>The same syntax can be used to render a runtime template:</p>
 <div class="fragment"><div class="line"><span class="keyword">const</span> <span class="keywordtype">char</span>* format = <span class="stringliteral">&quot;[{level}] {msg}&quot;</span>;</div>
 <div class="line"><a class="code hl_define" href="#ab80de2e13cf1339f68b111c03d15cb2e">bfmt_template</a>(<a class="code hl_variable" href="#a9b83478d4762ea5f06c0a3b96a6ef76a">bfmt_stdout</a>, format, <a class="code hl_define" href="#aa9e611cb25ef5a00483bc0a34d426231">bfmt_named</a>(level, level), <a class="code hl_define" href="#aa9e611cb25ef5a00483bc0a34d426231">bfmt_named</a>(msg, msg));</div>
 <div class="ttc" id="abfmt_8h_html_ab80de2e13cf1339f68b111c03d15cb2e"><div class="ttname"><a href="#ab80de2e13cf1339f68b111c03d15cb2e">bfmt_template</a></div><div class="ttdeci">#define bfmt_template(OUT, TEMPLATE,...)</div><div class="ttdoc">Render a template with a runtime string.</div><div class="ttdef"><b>Definition</b> bfmt.h:770</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md26"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md27"></a>
 Extracting translatable text</h2>
 <p>The templates only exist after preprocessing. With <a class="el" href="#a803aa0a31bd657e01d7b1ce1736f4035">BFMT_EXTRACT</a> defined, the translation macros expand to plain <span class="tt">gettext</span> and <span class="tt">pgettext</span> calls around the template, so that <span class="tt">xgettext</span> can extract them from the preprocessor's output without any <span class="tt">--keyword</span> flag:</p>
 <div class="fragment"><div class="line">cpp -C -DBFMT_EXTRACT $(CFLAGS) foo.c &gt; extract/foo.c</div>
 <div class="line">xgettext --from-code=UTF-8 --add-comments=TRANSLATORS: \</div>
 <div class="line">    --flag=gettext:1:no-c-format --flag=pgettext:2:no-c-format \</div>
 <div class="line">    -o messages.pot extract/foo.c</div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md27"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md28"></a>
 Template syntax</h2>
 <p>The renderer understands this subset of ICU MessageFormat:</p>
 <ul>
