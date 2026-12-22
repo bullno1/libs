@@ -126,6 +126,29 @@ bco(void, attack, int strength) {
 }
 //!                                                                             [bco_call_result]
 
+//!                                                                             [bco_ref]
+// Declare a ref type like a coroutine
+bco_ref_type(hit_t, roll_fn, int strength);
+
+// Another coroutine with that signature, the argument name does not have to match
+bco(hit_t, roll_crit, int power) {
+	bco_begin
+	bco_return({ .damage = bco_arg(power) * 10 });
+	bco_end
+}
+
+// A ref is an ordinary value: here the caller decides how the hit is rolled
+bco(void, attack_with, roll_fn roll, int strength) {
+	bco_vars(hit_t hit;)
+	bco_begin
+	// bco_deref stands wherever a coroutine name is expected.
+	// Nothing is bound to the ref, every argument is given here.
+	bco_call_result(hit, bco_deref(bco_arg(roll)), bco_arg(strength));
+	bco_call(subcoro, bco_var(hit).damage);
+	bco_end
+}
+//!                                                                             [bco_ref]
+
 int main(int argc, const char* argv[]) {
 //!                                                                             [bco_spawn]
 //!                                                                             [bco_align_t]
@@ -193,6 +216,21 @@ int main(int argc, const char* argv[]) {
 	hit_t* rolled = bco_result(coro, roll_hit);
 	if (rolled != NULL) { printf("damage %d\n", rolled->damage); }
 //!                                                                             [bco_result]
+
+//!                                                                             [bco_ref_host]
+	// Any coroutine with the same return and argument types can be referred to
+	roll_fn rolls[2];
+	rolls[0] = bco_ref(roll_fn, roll_hit);
+	rolls[1] = bco_ref(roll_fn, roll_crit);
+	bco_spawn(coro, attack_with, rolls[1], 3);
+	while (bco_status(coro) != BCO_TERMINATED) { bco_resume(coro); }
+
+	// The host can spawn through a ref too, and read what the coroutine returned
+	bco_spawn(coro, bco_deref(rolls[0]), 3);
+	while (bco_status(coro) != BCO_TERMINATED) { bco_resume(coro); }
+	hit_t* ref_rolled = bco_result(coro, bco_deref(rolls[0]));
+	if (ref_rolled != NULL) { printf("damage %d\n", ref_rolled->damage); }
+//!                                                                             [bco_ref_host]
 
 //!                                                                             [bco_mem_size]
 	// The coroutine can be heap-allocated
