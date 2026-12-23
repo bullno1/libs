@@ -48,12 +48,12 @@ bco_static(void, no_args) {
 BTEST(ref, host_spawns_and_reads_the_result_through_a_ref) {
 	roll_ref roll = bco_ref(roll_ref, light);
 
-	bco_spawn(coro_a(), bco_deref(roll), 3);
-	BTEST_EXPECT(bco_result(coro_a(), bco_deref(roll)) == NULL);
+	bco_spawn(coro_a(), roll, 3);
+	BTEST_EXPECT(bco_result(coro_a(), roll) == NULL);
 
 	drive(coro_a());
 
-	strike_t* strike = bco_result(coro_a(), bco_deref(roll));
+	strike_t* strike = bco_result(coro_a(), roll);
 	BTEST_ASSERT(strike != NULL);
 	BTEST_EXPECT_EQUAL("%d", strike->damage, 3);
 	BTEST_EXPECT_EQUAL("%d", strike->kind, 1);
@@ -66,10 +66,10 @@ BTEST(ref, the_coroutine_is_picked_at_runtime) {
 	rolls[1] = bco_ref(roll_ref, heavy);
 
 	for (int i = 0; i < 2; ++i) {
-		bco_spawn(coro_a(), bco_deref(rolls[i]), 4);
+		bco_spawn(coro_a(), rolls[i], 4);
 		drive(coro_a());
 
-		strike_t* strike = bco_result(coro_a(), bco_deref(rolls[i]));
+		strike_t* strike = bco_result(coro_a(), rolls[i]);
 		BTEST_ASSERT(strike != NULL);
 		BTEST_EXPECT_EQUAL("%d", strike->kind, i + 1);
 	}
@@ -80,8 +80,8 @@ BTEST(ref, the_coroutine_is_picked_at_runtime) {
 bco_static(int, fighter, roll_ref roll, step_ref then, int strength) {
 	bco_vars(strike_t strike;)
 	bco_begin
-	bco_call_result(strike, bco_deref(bco_arg(roll)), bco_arg(strength));
-	bco_call(bco_deref(bco_arg(then)), "took", bco_var(strike).damage);
+	bco_call_result(strike, bco_arg(roll), bco_arg(strength));
+	bco_call(bco_arg(then), "took", bco_var(strike).damage);
 	bco_return(bco_var(strike).kind);
 	bco_end
 	trace("fighter:cleanup");
@@ -102,7 +102,7 @@ bco_static(void, chooser, int want_heavy) {
 	bco_begin
 	bco_var(chosen) = bco_arg(want_heavy) ? bco_ref(roll_ref, heavy) : bco_ref(roll_ref, light);
 	bco_yield();  // A ref in a coroutine variable survives a suspension
-	bco_call_result(strike, bco_deref(bco_var(chosen)), 1);
+	bco_call_result(strike, bco_var(chosen), 1);
 	trace("chose:%d", bco_var(strike).kind);
 	bco_end
 }
@@ -119,18 +119,18 @@ BTEST(ref, a_ref_can_be_kept_in_a_coroutine_variable) {
 BTEST(ref, signature_without_arguments_or_result) {
 	plain_ref plain = bco_ref(plain_ref, no_args);
 
-	bco_spawn(coro_a(), bco_deref(plain));
+	bco_spawn(coro_a(), plain);
 	drive(coro_a());
 
 	BCO_EXPECT_TRACE("no_args");
 	BTEST_EXPECT_EQUAL("%d", bco_status(coro_a()), BCO_TERMINATED);
 }
 
-// A ref made in this file stands for the same function as the name does here
+// The name of a coroutine is a ref itself, so both go through the same path
 BTEST(ref, result_is_readable_by_name_or_by_ref) {
 	roll_ref roll = bco_ref(roll_ref, light);
 
-	bco_spawn(coro_a(), bco_deref(roll), 5);
+	bco_spawn(coro_a(), roll, 5);
 	drive(coro_a());
 	strike_t* by_name = bco_result(coro_a(), light);
 	BTEST_ASSERT(by_name != NULL);
@@ -138,7 +138,7 @@ BTEST(ref, result_is_readable_by_name_or_by_ref) {
 
 	bco_spawn(coro_b(), light, 6);
 	drive(coro_b());
-	strike_t* by_ref = bco_result(coro_b(), bco_deref(roll));
+	strike_t* by_ref = bco_result(coro_b(), roll);
 	BTEST_ASSERT(by_ref != NULL);
 	BTEST_EXPECT_EQUAL("%d", by_ref->damage, 6);
 }
@@ -146,10 +146,10 @@ BTEST(ref, result_is_readable_by_name_or_by_ref) {
 BTEST(ref, spawn_ex_accepts_a_ref) {
 	roll_ref roll = bco_ref(roll_ref, heavy);
 
-	bco_spawn_ex(coro_a(), &(bco_spawn_opts_t){ .stack_size = 256 }, bco_deref(roll), 1);
+	bco_spawn_ex(coro_a(), &(bco_spawn_opts_t){ .stack_size = 256 }, roll, 1);
 	drive(coro_a());
 
-	strike_t* strike = bco_result(coro_a(), bco_deref(roll));
+	strike_t* strike = bco_result(coro_a(), roll);
 	BTEST_ASSERT(strike != NULL);
 	BTEST_EXPECT_EQUAL("%d", strike->damage, 10);
 }
@@ -179,7 +179,7 @@ bco_static(void, patient, const char* tag, int n) {
 bco_static(void, patient_caller, step_ref then) {
 	bco_yield_points(WAIT_SUB)
 	bco_begin
-	bco_at(WAIT_SUB) bco_call(bco_deref(bco_arg(then)), "sub", 1);
+	bco_at(WAIT_SUB) bco_call(bco_arg(then), "sub", 1);
 	bco_end
 }
 
@@ -196,11 +196,112 @@ BTEST(ref, indirect_call_is_relocatable) {
 	BCO_EXPECT_TRACE("sub:1");
 }
 
+// Another ref type with the same signature
+bco_ref_type(strike_t, attack_ref, int force);
+
+BTEST(ref, a_ref_converts_to_a_ref_type_of_the_same_signature) {
+	roll_ref roll = bco_ref(roll_ref, heavy);
+	attack_ref attack = bco_ref(attack_ref, roll);
+
+	bco_spawn(coro_a(), attack, 2);
+	drive(coro_a());
+
+	strike_t* strike = bco_result(coro_a(), heavy);
+	BTEST_ASSERT(strike != NULL);
+	BTEST_EXPECT_EQUAL("%d", strike->damage, 20);
+}
+
+BTEST(ref, a_ref_made_in_place_is_spawned) {
+	bco_spawn(coro_a(), bco_ref(roll_ref, light), 8);
+	drive(coro_a());
+
+	strike_t* strike = bco_result(coro_a(), light);
+	BTEST_ASSERT(strike != NULL);
+	BTEST_EXPECT_EQUAL("%d", strike->damage, 8);
+}
+
+typedef struct {
+	const char* name;
+	bco_weak_ref_type(roll_ref) roll;
+} move_t;
+
+// A weak ref is a constant, so a table of them needs no setup
+static const move_t moves[] = {
+	{ .name = "light", .roll = BCO_WEAK_REF_INIT(roll_ref, light) },
+	{ .name = "heavy", .roll = BCO_WEAK_REF_INIT(roll_ref, heavy) },
+};
+
+static bco_weak_ref_type(plain_ref) weak_plain = BCO_WEAK_REF_INIT(plain_ref, no_args);
+
+// Checked when compiling: a test of two sizes is a constant condition, which
+// MSVC refuses (C4127)
+_Static_assert(
+	sizeof(bco_weak_ref_type(roll_ref)) == sizeof(void*),
+	"A weak ref is as small as a pointer"
+);
+_Static_assert(
+	sizeof(roll_ref) == sizeof(void (*)(void)),
+	"A strong ref is as small as a pointer to function"
+);
+
+BTEST(ref, weak_ref_resolves_to_the_coroutine_it_was_made_from) {
+	for (int i = 0; i < 2; ++i) {
+		roll_ref roll = bco_weak_ref_resolve(moves[i].roll);
+
+		bco_spawn(coro_a(), roll, 3);
+		drive(coro_a());
+
+		strike_t* strike = bco_result(coro_a(), roll);
+		BTEST_ASSERT(strike != NULL);
+		BTEST_EXPECT_EQUAL("%d", strike->kind, i + 1);
+	}
+	BCO_EXPECT_TRACE("light:3 light:cleanup heavy:3 heavy:cleanup");
+
+	// Reading by name only passes when the resolved ref is the name's ref
+	bco_spawn(coro_a(), bco_weak_ref_resolve(moves[1].roll), 1);
+	drive(coro_a());
+	BTEST_EXPECT(bco_result(coro_a(), heavy) != NULL);
+}
+
+BTEST(ref, weak_ref_without_arguments_or_result) {
+	bco_spawn(coro_a(), bco_weak_ref_resolve(weak_plain));
+	drive(coro_a());
+
+	BCO_EXPECT_TRACE("no_args");
+}
+
+bco_static(void, resolver, const move_t* move, int strength) {
+	bco_vars(roll_ref roll; strike_t strike;)
+	bco_begin
+	bco_var(roll) = bco_weak_ref_resolve(bco_arg(move)->roll);
+	bco_yield();  // The resolved ref is what a coroutine keeps
+	bco_call_result(strike, bco_var(roll), bco_arg(strength));
+	trace("%s:%d", bco_arg(move)->name, bco_var(strike).damage);
+	bco_end
+}
+
+BTEST(ref, a_coroutine_calls_what_a_weak_ref_resolves_to) {
+	bco_spawn(coro_a(), resolver, &moves[1], 2);
+	drive(coro_a());
+
+	BCO_EXPECT_TRACE("heavy:2 heavy:cleanup heavy:20");
+}
+
+BTEST(ref, spawning_what_a_zeroed_weak_ref_resolves_to_is_caught) {
+	bco_weak_ref_type(roll_ref) none = { 0 };
+
+	bco_test_tolerate_asserts = true;
+	bco_spawn(coro_a(), bco_weak_ref_resolve(none), 1);
+	bco_test_tolerate_asserts = false;
+
+	BTEST_EXPECT_EQUAL("%d", bco_test_num_failed_asserts, 1);
+}
+
 BTEST(ref, spawning_a_zeroed_ref_is_caught) {
 	roll_ref none = { 0 };
 
 	bco_test_tolerate_asserts = true;
-	bco_spawn(coro_a(), bco_deref(none), 1);
+	bco_spawn(coro_a(), none, 1);
 	bco_test_tolerate_asserts = false;
 
 	BTEST_EXPECT_EQUAL("%d", bco_test_num_failed_asserts, 1);
@@ -215,7 +316,7 @@ BTEST(ref, result_through_a_ref_to_another_coroutine_is_caught) {
 	drive(coro_a());
 
 	bco_test_tolerate_asserts = true;
-	strike_t* wrong = bco_result(coro_a(), bco_deref(other));
+	strike_t* wrong = bco_result(coro_a(), other);
 	bco_test_tolerate_asserts = false;
 	(void)wrong;
 

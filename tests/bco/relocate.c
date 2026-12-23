@@ -90,9 +90,9 @@ bco_static(void, worker_v3, int n) {
 	trace("v3:cleanup");
 }
 
-static void run_worker_v1(bco_t* coro, void* args) { worker_v1(coro, args); }
-static void run_worker_v2(bco_t* coro, void* args) { worker_v2(coro, args); }
-static void run_worker_v3(bco_t* coro, void* args) { worker_v3(coro, args); }
+static void run_worker_v1(bco_t* coro, void* args) { worker_v1.bco__fn(coro, args); }
+static void run_worker_v2(bco_t* coro, void* args) { worker_v2.bco__fn(coro, args); }
+static void run_worker_v3(bco_t* coro, void* args) { worker_v3.bco__fn(coro, args); }
 
 BTEST(relocate, fresh_and_terminated_coroutines_are_relocatable) {
 	worker_build = run_worker_v1;
@@ -203,8 +203,8 @@ bco_static(void, leaf_v2, int n) {
 	trace("leaf2:cleanup");
 }
 
-static void run_leaf_v1(bco_t* coro, void* args) { leaf_v1(coro, args); }
-static void run_leaf_v2(bco_t* coro, void* args) { leaf_v2(coro, args); }
+static void run_leaf_v1(bco_t* coro, void* args) { leaf_v1.bco__fn(coro, args); }
+static void run_leaf_v2(bco_t* coro, void* args) { leaf_v2.bco__fn(coro, args); }
 
 bco_static(void, parent_v1, int n) {
 	bco_yield_points(WAIT_LEAF)
@@ -222,8 +222,8 @@ bco_static(void, parent_line, int n) {
 	bco_end
 }
 
-static void run_parent_v1(bco_t* coro, void* args) { parent_v1(coro, args); }
-static void run_parent_line(bco_t* coro, void* args) { parent_line(coro, args); }
+static void run_parent_v1(bco_t* coro, void* args) { parent_v1.bco__fn(coro, args); }
+static void run_parent_line(bco_t* coro, void* args) { parent_line.bco__fn(coro, args); }
 
 BTEST(relocate, every_link_of_the_chain_must_be_named) {
 	leaf_build = run_leaf_v1;
@@ -271,7 +271,7 @@ bco_static(void, joiner_v1, int n) {
 	bco_end
 }
 
-static void run_joiner_v1(bco_t* coro, void* args) { joiner_v1(coro, args); }
+static void run_joiner_v1(bco_t* coro, void* args) { joiner_v1.bco__fn(coro, args); }
 
 BTEST(relocate, join_is_relocatable) {
 	leaf_build = run_leaf_v1;
@@ -297,7 +297,7 @@ bco_static(void, waiter_v1, int n) {
 	bco_end
 }
 
-static void run_waiter_v1(bco_t* coro, void* args) { waiter_v1(coro, args); }
+static void run_waiter_v1(bco_t* coro, void* args) { waiter_v1.bco__fn(coro, args); }
 
 BTEST(relocate, wait_until_is_relocatable) {
 	leaf_build = run_leaf_v1;

@@ -47,8 +47,24 @@
  *
  * To make an indirect call, declare a ref type with @ref bco_ref_type.
  * It is to a coroutine what a function pointer type is to a function.
- * @ref bco_ref makes a ref out of any coroutine with a matching signature and
- * @ref bco_deref lets a ref stand wherever a coroutine name is expected.
+ *
+ * @ref bco_spawn, @ref bco_call can all take a ref or a coroutine name.
+ * The name of a coroutine is itself a ref of a its own type.
+ * @ref bco_ref converts any ref with a matching signature to a declared ref
+ * type.
+ *
+ * There are two kinds of ref:
+ *
+ * - A **strong** ref can be spawned, stored, copied or passed as a coroutine
+ *   argument and kept in a coroutine variable.
+ *   It stays valid across a code reload when the hooks for one are set up, see
+ *   @ref BCO_STATIC_BIND.
+ *   A coroutine name and a value of a type declared with @ref bco_ref_type are
+ *   strong.
+ * - A **weak** ref (@ref bco_weak_ref_type) is the only kind that can be made
+ *   in an initializer at file scope, with @ref BCO_WEAK_REF_INIT.
+ *   It cannot be spawned.
+ *   @ref bco_weak_ref_resolve converts it into a strong ref.
  *
  * ## Hot reload
  *
@@ -76,22 +92,59 @@
  *    another address in the meantime.
  *
  * @ref bsfn.h can be used to keep the function pointer stable across reload.
- * @see BCO_WRAPPER
+ * @see BCO_STATIC_BIND
  */
 
 #include <stdbool.h>
 #include <stddef.h>
 
 /**
- *  Customizable function wrapper
+ * Customizable initial value of a coroutine's entry point
  *
- *  It should return a function of the same type.
- *  By default, this is an identity macro (returning the same function).
+ * Every coroutine has a slot with static storage that holds its entry point.
+ * This is the initializer of that slot.
+ * It must be a constant expression of the same type as `&FN`.
+ * By default, it is the function itself.
  *
- *  @see BSFN
+ * Define it together with @ref BCO_STATIC_BIND, before including bco.h.
+ *
+ * @param FN name of the entry function
+ *
+ * @see BSFN_STATIC_INIT
  */
-#ifndef BCO_WRAPPER
-#	define BCO_WRAPPER(FN) FN
+#ifndef BCO_STATIC_INIT
+#	define BCO_STATIC_INIT(FN) (FN)
+#endif
+
+/**
+ * Customizable binding of a coroutine's entry point
+ *
+ * This is expanded once at file scope for every coroutine, as a declaration.
+ * A hot reload support library such as @ref bsfn.h can use this to register
+ * the stable function pointer to be bound.
+ *
+ * By default, it does nothing.
+ *
+ * To use @ref bsfn.h:
+ *
+ * @code{.c}
+ * #include "bsfn.h"
+ * #define BCO_STATIC_INIT BSFN_STATIC_INIT
+ * #define BCO_STATIC_BIND BSFN_STATIC_BIND
+ * #include "bco.h"
+ * @endcode
+ *
+ * @param SLOT an lvalue of the type of `&FN`, with static storage.
+ *   It was initialized with @ref BCO_STATIC_INIT of the same function.
+ * @param FN name of the entry function
+ *
+ * @see BSFN_STATIC_BIND
+ */
+#ifndef BCO_STATIC_BIND
+#	define BCO_STATIC_BIND(SLOT, FN) _Static_assert(sizeof(SLOT) == sizeof(&(FN)), "")
+#	define bco__ref_qualifier const
+#else
+#	define bco__ref_qualifier
 #endif
 
 /*! Customizable linkage for API functions */
@@ -207,15 +260,22 @@
  *
  * @hideinitializer
  */
-#define bco_impl(NAME) bco__fn(NAME)
+#define bco_impl(NAME) bco__body_decl(NAME)
 
 /**
  * Declare a coroutine ref type
  *
  * A ref is to a coroutine what a function pointer is to a function: a value
  * that selects, at runtime, which coroutine to spawn or call.
+ *
+ * `TYPE` is a strong ref.
  * It is as small as a pointer and can be stored, copied, passed as a coroutine
  * argument or kept in a coroutine variable.
+ *
+ * It can be passed to @ref bco_spawn, @ref bco_spawn_ex, @ref bco_call,
+ * @ref bco_call_result and @ref bco_result just like a coroutine's name.
+ *
+ * This also declares the corresponding weak ref type, see @ref bco_weak_ref_type.
  *
  * @param RET the return type, `void` when the coroutine does not return a value
  * @param TYPE the name for the ref type
@@ -230,58 +290,96 @@
  * @snippet samples/bco.c bco_ref_host
  *
  * @see bco_ref
- * @see bco_deref
+ * @see bco_weak_ref_type
  *
  * @hideinitializer
  */
 #define bco_ref_type(RET, TYPE, ...) \
 	bco__sig_decl(RET, TYPE, __VA_ARGS__); \
+	typedef bco__ref_union(TYPE) TYPE; \
 	typedef union { \
-		bco_fn_t bco__fn; \
-		bco__arg_type(TYPE)* bco__sig; \
-	} TYPE
+		const bco_fn_t* bco__target; \
+		TYPE* bco__strong; \
+	} bco_weak_ref_type(TYPE)
 
 /**
- * Make a ref to a coroutine
+ * Convert a strong ref to a compatible ref type
+ *
+ * The name of a coroutine is a ref of its own type.
+ * A ref of another ref type with the same signature is also accepted.
+ *
+ * It is a compile error when the signatures differ.
+ * The names of the arguments are not checked.
  *
  * @param TYPE a type declared with @ref bco_ref_type
- * @param NAME name of a coroutine function
+ * @param REF name of a coroutine, or a strong ref
  * @return a ref of type `TYPE`
  *
  * @see bco_ref_type
- * @see bco_deref
  *
  * @hideinitializer
  */
-#define bco_ref(TYPE, NAME) \
-	((TYPE){ .bco__fn = _Generic( \
-		((struct { \
-			_Static_assert( \
-				_Generic((bco__sig_type(NAME)*)0, bco__sig_type(TYPE)*: 1, default: 0) \
-				&& sizeof(bco__arg_type(NAME)) == sizeof(bco__arg_type(TYPE)) \
-				&& _Alignof(bco__arg_type(NAME)) == _Alignof(bco__arg_type(TYPE)), \
-				"The coroutine given to bco_ref does not have the signature of the ref type" \
-			); \
-			bco__sig_type(NAME)* bco__sig; \
-		}*)0)->bco__sig, \
-		bco__sig_type(TYPE)*: BCO_WRAPPER(bco__concat(bco__wrapper_, NAME)) \
-	) })
+#define bco_ref(TYPE, REF) \
+	((TYPE){ .bco__fn = bco__same_signature(TYPE, REF, (REF).bco__fn) })
 
 /**
- * Use a coroutine ref in place of a coroutine name
+ * The corresponding weak ref type of a strong ref type
  *
- * This is accepted wherever a coroutine name is: @ref bco_spawn,
- * @ref bco_spawn_ex, @ref bco_call, @ref bco_call_result and @ref bco_result.
- * It is only valid there.
+ * A weak ref is a ref that can be made at file scope with @ref BCO_WEAK_REF_INIT.
+ * It is as small as a pointer.
  *
- * @param REF the coroutine ref
+ * It cannot be spawned or called.
+ * Turn it into a strong ref with @ref bco_weak_ref_resolve.
  *
- * @see bco_ref_type
- * @see bco_ref
+ * @remarks
+ *   A weak ref is **not** stable across reload.
+ *   It should be converted into a strong ref for storage.
+ *
+ * @param TYPE a type declared with @ref bco_ref_type
+ *
+ * Example:
+ *
+ * @snippet samples/bco.c bco_weak_ref
+ *
+ * @see BCO_WEAK_REF_INIT
+ * @see bco_weak_ref_resolve
  *
  * @hideinitializer
  */
-#define bco_deref(REF) bco__deref(REF)
+#define bco_weak_ref_type(TYPE) bco__concat(bco__weak_, TYPE)
+
+/**
+ * Initialize a weak ref
+ *
+ * This is a constant expression, so it is valid at file scope.
+ *
+ * It is a compile error when the coroutine does not have the signature of
+ * `TYPE`.
+ *
+ * @param TYPE the type given to @ref bco_weak_ref_type
+ * @param NAME name of a coroutine
+ *
+ * @see bco_weak_ref_type
+ *
+ * @hideinitializer
+ */
+#define BCO_WEAK_REF_INIT(TYPE, NAME) \
+	{ .bco__target = bco__same_signature(TYPE, NAME, &(NAME).bco__fn) }
+
+/**
+ * Convert a weak ref into a strong ref
+ *
+ * A zeroed weak ref gives a zeroed strong ref.
+ *
+ * @param WEAK a weak ref
+ * @return a corresponding strong ref
+ *
+ * @see bco_weak_ref_type
+ *
+ * @hideinitializer
+ */
+#define bco_weak_ref_resolve(WEAK) \
+	((bco__typeof(*(WEAK).bco__strong)){ .bco__fn = bco__resolve((WEAK).bco__target) })
 
 /**
  *  Access an argument from a coroutine's body
@@ -501,7 +599,7 @@
  * The coroutine is left in @ref BCO_SUSPENDED, ready for @ref bco_resume.
  *
  * @param CORO the coroutine handle
- * @param NAME name of the entry function, or a @ref bco_deref
+ * @param REF name of the coroutine, or a strong ref
  * @param ... arguments to pass to the function
  *
  * Example:
@@ -512,7 +610,7 @@
  *
  * @hideinitializer
  */
-#define bco_spawn(CORO, NAME, ...) bco_spawn_ex(CORO, NULL, NAME, __VA_ARGS__)
+#define bco_spawn(CORO, REF, ...) bco_spawn_ex(CORO, NULL, REF, __VA_ARGS__)
 
 /**
  * Spawn a coroutine with options
@@ -529,7 +627,7 @@
  * @param CORO the coroutine handle
  * @param OPTS pointer to a @ref bco_spawn_opts_t, can be `NULL`.
  *   It is only read during this call.
- * @param NAME name of the entry function, or a @ref bco_deref
+ * @param REF name of the coroutine, or a strong ref
  * @param ... arguments to pass to the function
  *
  * Example:
@@ -538,7 +636,7 @@
  *
  * @hideinitializer
  */
-#define bco_spawn_ex(CORO, OPTS, NAME, ...) bco__spawn_from(CORO, OPTS, NULL, NAME, __VA_ARGS__)
+#define bco_spawn_ex(CORO, OPTS, REF, ...) bco__spawn_from(CORO, OPTS, NULL, REF, __VA_ARGS__)
 
 /**
  * Spawn a subcoroutine from within a coroutine and transfer control to it
@@ -546,17 +644,17 @@
  * The subcoroutine returned value, if any, is discarded.
  * Use @ref bco_call_result instead if it is of interest.
  *
- * @param NAME name of the entry function, or a @ref bco_deref
+ * @param REF name of the coroutine, or a strong ref
  * @param ... arguments to pass to the function
  *
  * @see bco_call_result
  *
  * @hideinitializer
  */
-#define bco_call(NAME, ...) \
+#define bco_call(REF, ...) \
 	do { \
 		_Static_assert(bco__begin_declared == 1 && bco__end_declared == 0, "bco_call can only be used *between* bco_begin and bco_end"); \
-		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, NAME, __VA_ARGS__); \
+		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, REF, __VA_ARGS__); \
 		bco_set_userdata(bco__subcoro(bco__coro), bco_get_userdata(bco__coro)); \
 		bco_join(bco__subcoro(bco__coro)); \
 		bco__free_subcoro(bco__coro); \
@@ -569,14 +667,14 @@
  * returned with @ref bco_return is copied into the coroutine variable `VAR`.
  *
  * `VAR` must be declared with @ref bco_vars and have exactly the return
- * type `NAME` was declared with.
+ * type the coroutine was declared with.
  *
  * The subcoroutine must end with @ref bco_return carrying a value.
  *
  * Only valid between @ref bco_begin and @ref bco_end.
  *
  * @param VAR name of the coroutine variable to receive the value
- * @param NAME name of the entry function, or a @ref bco_deref
+ * @param REF name of the coroutine, or a strong ref
  * @param ... arguments to pass to the function
  *
  * Example:
@@ -588,21 +686,21 @@
  *
  * @hideinitializer
  */
-#define bco_call_result(VAR, NAME, ...) \
+#define bco_call_result(VAR, REF, ...) \
 	do { \
 		_Static_assert(bco__begin_declared == 1 && bco__end_declared == 0, "bco_call_result can only be used *between* bco_begin and bco_end"); \
 		_Static_assert(bco__vars_declared == 1, "bco_call_result needs a coroutine variable declared with bco_vars"); \
 		_Static_assert( \
-			_Generic(((bco__arg_type(NAME)*)0)->bco__ret[0], bco__void_ret_t: 0, default: 1), \
+			_Generic(((bco__ref_args(REF)*)0)->bco__ret[0], bco__void_ret_t: 0, default: 1), \
 			"The called coroutine was declared with a void return type" \
 		); \
 		_Static_assert( \
-			_Generic(bco__vars->VAR, bco__ret_type_of(NAME): 1, default: 0), \
+			_Generic(bco__vars->VAR, bco__ref_ret(REF): 1, default: 0), \
 			"The coroutine variable given to bco_call_result does not have the called coroutine's return type" \
 		); \
-		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, NAME, __VA_ARGS__); \
+		bco__spawn_from(bco__alloc_subcoro(bco__coro), NULL, bco__coro, REF, __VA_ARGS__); \
 		bco_join(bco__subcoro(bco__coro)); \
-		bco__vars->VAR = ((bco__arg_type(NAME)*)bco__take_result(bco__coro))->bco__ret[0]; \
+		bco__vars->VAR = ((bco__ref_args(REF)*)bco__take_result(bco__coro))->bco__ret[0]; \
 		bco__free_subcoro(bco__coro); \
 	} while (0)
 
@@ -859,8 +957,6 @@ bco_status(bco_t* coro);
 /**
  * Read the value a coroutine returned
  *
- * `NAME` must be the entry function the coroutine was spawned with, or a
- * @ref bco_deref of a ref to it.
  * The value stays readable until the storage is recycled or overwritten by
  * @ref bco_copy.
  *
@@ -871,7 +967,7 @@ bco_status(bco_t* coro);
  *   function that reads the result.
  *
  * @param CORO the coroutine handle given to @ref bco_spawn
- * @param NAME name of the entry function, or a @ref bco_deref
+ * @param REF name of the coroutine, or a strong ref
  * @return a pointer to the value, or `NULL` if the coroutine has not ended
  *   with a @ref bco_return carrying a value
  *
@@ -883,11 +979,11 @@ bco_status(bco_t* coro);
  *
  * @hideinitializer
  */
-#define bco_result(CORO, NAME) \
-	((bco__ret_type_of(NAME)*)bco__result( \
+#define bco_result(CORO, REF) \
+	((bco__ref_ret(REF)*)bco__result( \
 		CORO, \
-		bco__fn_of(NAME), \
-		offsetof(bco__arg_type(NAME), bco__ret) \
+		(REF).bco__fn, \
+		offsetof(bco__ref_args(REF), bco__ret) \
 	))
 
 /**
@@ -1111,44 +1207,56 @@ bco_group_next(bco_group_t* group, bco_t* after);
 
 #define bco__sig_type(NAME) bco__concat(bco__sig_, NAME)
 
-// bco_deref expands to bco__deref(REF), which is deliberately not a macro.
-// Pasting a prefix onto it yields one of the function-like macros below, so
-// every place that derives something from a coroutine name by pasting accepts
-// a ref expression instead, without having to know about it.
-#define bco__args_bco__deref(REF) bco__typeof(*(REF).bco__sig)
-#define bco__ret_bco__deref(REF) bco__typeof((REF).bco__sig->bco__ret[0])
-#define bco__wrapper_bco__deref(REF) (REF).bco__fn
+// What spawning needs of a coroutine is read off a strong ref.
+// REF is only evaluated for bco__fn.
+#define bco__ref_args(REF) bco__typeof(*(REF).bco__sig)
+#define bco__ref_ret(REF) bco__typeof((REF).bco__sig->bco__ret[0])
 
-// BCO_WRAPPER needs the name of a function: bsfn.h stringifies it and takes
-// its address in a static initializer.
-// A ref already went through it in bco_ref so it has to be told apart here.
-#define bco__fn_of(NAME) bco__concat(bco__fn_of_, bco__is_deref(NAME))(NAME)
-#define bco__fn_of_0(NAME) BCO_WRAPPER(bco__concat(bco__wrapper_, NAME))
-#define bco__fn_of_1(NAME) bco__concat(bco__wrapper_, NAME)
+// A strong ref.
+// Only bco__fn is ever read: the other members exist for their types.
+// A weak ref has none of these members, so it is refused wherever a strong
+// one is expected.
+#define bco__ref_union(NAME) \
+	union { \
+		bco_fn_t bco__fn; \
+		bco__arg_type(NAME)* bco__sig; \
+		bco__sig_type(NAME)* bco__sigfn; \
+	}
 
-// Same probing technique as bco__is_void
-#define bco__deref_probe_bco__deref(REF) ~, 1
-#define bco__is_deref(NAME) bco__is_deref_(bco__concat(bco__deref_probe_, NAME), 0, )
-#define bco__is_deref_(...) bco__is_deref__(__VA_ARGS__)
-#define bco__is_deref__(probe, fired, ...) fired
+// Evaluates to VALUE, provided that REF has the signature of the ref type TYPE.
+// Nothing is evaluated but VALUE and this is a constant expression if VALUE
+// is, as BCO_WEAK_REF_INIT needs.
+#define bco__same_signature(TYPE, REF, VALUE) \
+	_Generic( \
+		((struct { \
+			_Static_assert( \
+				_Generic((REF).bco__sigfn, bco__sig_type(TYPE)*: 1, default: 0) \
+				&& sizeof(bco__ref_args(REF)) == sizeof(bco__arg_type(TYPE)) \
+				&& _Alignof(bco__ref_args(REF)) == _Alignof(bco__arg_type(TYPE)), \
+				"The coroutine does not have the signature of the ref type" \
+			); \
+			char bco__dummy; \
+		}*)0)->bco__dummy, \
+		char: VALUE \
+	)
 
 // The argument struct ends with a flexible array member of the return type.
 // It costs nothing in sizeof, lets the body name its own return type through
 // bco__args, and spawn reserves one element after the arguments as the slot.
 // Its sizeof is an upper bound for the offset of that member.
-#define bco__args_storage(NAME) (sizeof(bco__arg_type(NAME)) + sizeof(bco__ret_type_of(NAME)))
+#define bco__args_storage(REF) (sizeof(bco__ref_args(REF)) + sizeof(bco__ref_ret(REF)))
 
-#define bco__spawn_from(CORO, OPTS, PARENT, NAME, ...) \
+#define bco__spawn_from(CORO, OPTS, PARENT, REF, ...) \
 	do { \
 		bco__spawn( \
 			CORO, \
 			OPTS, \
 			PARENT, \
-			bco__fn_of(NAME), \
-			sizeof(bco__arg_type(NAME)), \
-			bco__args_storage(NAME), \
-			_Alignof(bco__arg_type(NAME)), \
-			&(bco__arg_type(NAME)){ __VA_ARGS__ } \
+			(REF).bco__fn, \
+			sizeof(bco__ref_args(REF)), \
+			bco__args_storage(REF), \
+			_Alignof(bco__ref_args(REF)), \
+			&(bco__ref_args(REF)){ __VA_ARGS__ } \
 		); \
 	} while (0)
 
@@ -1192,7 +1300,16 @@ typedef struct { char bco__dummy; } bco__void_ret_t;
 #define bco__ret_type_1(RET) bco__void_ret_t
 #define bco__ret_type_0(RET) RET
 
-#define bco__fn(NAME) void NAME(bco_t* bco__coro, bco__arg_type(NAME)* bco__args)
+// NAME itself is the coroutine's ref, so its function goes by another name
+#define bco__body(NAME) bco__concat(bco__body_, NAME)
+
+#define bco__body_decl(NAME) void bco__body(NAME)(bco_t* bco__coro, bco__arg_type(NAME)* bco__args)
+
+#if defined(__GNUC__) || defined(__clang__)
+#	define bco__unused __attribute__((unused))
+#else
+#	define bco__unused
+#endif
 
 // A signature, shared by coroutines and ref types.
 #define bco__sig_decl(RET, NAME, ...) \
@@ -1208,12 +1325,19 @@ typedef struct { char bco__dummy; } bco__void_ret_t;
 		"Coroutine arguments or return type have alignment requirement above BCO_MAX_ALIGN" \
 	)
 
+// The ref is static even for a coroutine with external linkage: every source
+// file that sees the declaration gets its own, bound to the same entry point.
 #define bco__decl(LINKAGE, RET, NAME, ...) \
 	bco__sig_decl(RET, NAME, __VA_ARGS__); \
-	LINKAGE bco__fn(NAME); \
+	LINKAGE bco__body_decl(NAME); \
 	static inline void bco__concat(bco__wrapper_, NAME)(bco_t* bco__coro, void* args) { \
-		NAME(bco__coro, args); \
+		bco__body(NAME)(bco__coro, args); \
 	} \
+	typedef bco__ref_union(NAME) bco__concat(bco__ref_, NAME); \
+	bco__unused static bco__ref_qualifier bco__concat(bco__ref_, NAME) NAME = { \
+		.bco__fn = BCO_STATIC_INIT(bco__concat(bco__wrapper_, NAME)) \
+	}; \
+	BCO_STATIC_BIND(NAME.bco__fn, bco__concat(bco__wrapper_, NAME)); \
 	struct bco__arg_type(NAME)
 
 #define bco__struct_fields(...) bco__concat(bco__struct_field_, bco__count(__VA_ARGS__))(__VA_ARGS__)
@@ -1241,6 +1365,11 @@ typedef struct { char bco__dummy; } bco__void_ret_t;
 #endif
 
 typedef void (*bco_fn_t)(bco_t* coro, void* args);
+
+static inline bco_fn_t
+bco__resolve(const bco_fn_t* target) {
+	return target != NULL ? *target : NULL;
+}
 
 BCO_API void
 bco__spawn(bco_t* coro, const bco_spawn_opts_t* opts, bco_t* parent, bco_fn_t fn, size_t args_size, size_t args_storage, size_t args_alignment, void* args);

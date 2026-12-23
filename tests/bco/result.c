@@ -313,9 +313,9 @@ bco_static(void, parent_v1, int n) {
 	bco_end
 }
 
-static void run_worker_v1(bco_t* coro, void* args) { worker_v1(coro, args); }
-static void run_worker_v2(bco_t* coro, void* args) { worker_v2(coro, args); }
-static void run_parent_v1(bco_t* coro, void* args) { parent_v1(coro, args); }
+static void run_worker_v1(bco_t* coro, void* args) { worker_v1.bco__fn(coro, args); }
+static void run_worker_v2(bco_t* coro, void* args) { worker_v2.bco__fn(coro, args); }
+static void run_parent_v1(bco_t* coro, void* args) { parent_v1.bco__fn(coro, args); }
 
 BTEST(result, value_returned_by_the_new_build_reaches_the_host) {
 	worker_build = run_worker_v1;
