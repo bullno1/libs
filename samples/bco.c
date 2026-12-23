@@ -141,13 +141,34 @@ bco(hit_t, roll_crit, int power) {
 bco(void, attack_with, roll_fn roll, int strength) {
 	bco_vars(hit_t hit;)
 	bco_begin
-	// bco_deref stands wherever a coroutine name is expected.
+	// A ref is given the same way as a coroutine's name.
 	// Nothing is bound to the ref, every argument is given here.
-	bco_call_result(hit, bco_deref(bco_arg(roll)), bco_arg(strength));
+	bco_call_result(hit, bco_arg(roll), bco_arg(strength));
 	bco_call(subcoro, bco_var(hit).damage);
 	bco_end
 }
 //!                                                                             [bco_ref]
+
+//!                                                                             [bco_weak_ref]
+// A table at file scope can only hold weak refs
+typedef struct {
+	const char* name;
+	bco_weak_ref_type(roll_fn) roll;
+} move_t;
+
+static const move_t moves[] = {
+	{ .name = "hit", .roll = BCO_WEAK_REF_INIT(roll_fn, roll_hit) },
+	{ .name = "crit", .roll = BCO_WEAK_REF_INIT(roll_fn, roll_crit) },
+};
+
+static void
+use_move(bco_t* coro, const move_t* move, int strength) {
+	// A weak ref cannot be spawned: resolve it when it is needed.
+	// The strong ref is the one to keep if the coroutine is needed again later.
+	roll_fn roll = bco_weak_ref_resolve(move->roll);
+	bco_spawn(coro, roll, strength);
+}
+//!                                                                             [bco_weak_ref]
 
 int main(int argc, const char* argv[]) {
 //!                                                                             [bco_spawn]
@@ -226,11 +247,14 @@ int main(int argc, const char* argv[]) {
 	while (bco_status(coro) != BCO_TERMINATED) { bco_resume(coro); }
 
 	// The host can spawn through a ref too, and read what the coroutine returned
-	bco_spawn(coro, bco_deref(rolls[0]), 3);
+	bco_spawn(coro, rolls[0], 3);
 	while (bco_status(coro) != BCO_TERMINATED) { bco_resume(coro); }
-	hit_t* ref_rolled = bco_result(coro, bco_deref(rolls[0]));
+	hit_t* ref_rolled = bco_result(coro, rolls[0]);
 	if (ref_rolled != NULL) { printf("damage %d\n", ref_rolled->damage); }
 //!                                                                             [bco_ref_host]
+
+	use_move(coro, &moves[1], 3);
+	while (bco_status(coro) != BCO_TERMINATED) { bco_resume(coro); }
 
 //!                                                                             [bco_mem_size]
 	// The coroutine can be heap-allocated

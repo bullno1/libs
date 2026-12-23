@@ -238,8 +238,8 @@ bco_static(void, loser_v2, int id, bco_t* victim) {
 	if (bco_arg(victim) != NULL) { bco_terminate(bco_arg(victim)); }
 }
 
-static void run_loser_v1(bco_t* coro, void* args) { loser_v1(coro, args); }
-static void run_loser_v2(bco_t* coro, void* args) { loser_v2(coro, args); }
+static void run_loser_v1(bco_t* coro, void* args) { loser_v1.bco__fn(coro, args); }
+static void run_loser_v2(bco_t* coro, void* args) { loser_v2.bco__fn(coro, args); }
 
 BTEST(group, begin_is_all_or_none) {
 	bco_group_t g = { 0 };

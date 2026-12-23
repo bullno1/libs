@@ -39,6 +39,29 @@ module_entry(host_state_t* host, bool first_load) {
 }
 //!                                                                             [bsfn_module]
 
+//!                                                                             [bsfn_static]
+static void
+cmd_help(void) {
+}
+
+static void
+cmd_quit(void) {
+}
+
+// BSFN is an expression for use in a function.
+// A table at file scope takes its stable pointers from bsfn_bind instead.
+// It cannot be const: bsfn_bind writes to it on every load.
+static struct {
+	const char* name;
+	void (*run)(void);
+} commands[] = {
+	{ .name = "help", .run = BSFN_STATIC_INIT(cmd_help) },
+	{ .name = "quit", .run = BSFN_STATIC_INIT(cmd_quit) },
+};
+BSFN_STATIC_BIND(commands[0].run, cmd_help);
+BSFN_STATIC_BIND(commands[1].run, cmd_quit);
+//!                                                                             [bsfn_static]
+
 //!                                                                             [bsfn_host]
 int
 main(int argc, const char* argv[]) {
@@ -55,6 +78,9 @@ main(int argc, const char* argv[]) {
 	// On every subsequent reload the entry point is called again and
 	// bsfn_bind repoints the stubs at the new code.
 	module_entry(&host, true);
+
+	// Bound by now, and the same pointers after every reload
+	commands[0].run();
 
 	// Main loop
 	// while (running) { bresmon_check(host.mon, false); ... }

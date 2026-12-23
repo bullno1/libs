@@ -39,6 +39,50 @@ BTEST(bsfn, same_function_same_stub) {
 	bsfn_ctx_destroy(ctx);
 }
 
+typedef struct {
+	const char* name;
+	int (*fn)(int);
+} entry_t;
+
+static int
+other_callback(int arg) {
+	return arg * 2;
+}
+
+// What BSFN cannot do: a stable pointer in an object at file scope
+static entry_t table[] = {
+	{ .name = "callback", .fn = BSFN_STATIC_INIT(callback) },
+	{ .name = "other", .fn = BSFN_STATIC_INIT(other_callback) },
+};
+BSFN_STATIC_BIND(table[0].fn, callback);
+BSFN_STATIC_BIND(table[1].fn, other_callback);
+
+// One function bound to a second slot
+static int (*second_slot)(int) = BSFN_STATIC_INIT(callback);
+BSFN_STATIC_BIND(second_slot, callback);
+
+BTEST(bsfn, static_bind) {
+	bsfn_ctx_t* ctx = bsfn_ctx_create(NULL);
+	BTEST_ASSERT(ctx != NULL);
+	bsfn_bind(ctx);
+
+	BTEST_ASSERT(table[0].fn != NULL);
+	BTEST_EXPECT(table[0].fn != callback);
+	BTEST_EXPECT(table[1].fn != other_callback);
+	BTEST_EXPECT(table[0].fn != table[1].fn);
+
+	num_calls = 0;
+	BTEST_ASSERT_EQUAL("%d", table[0].fn(41), 42);
+	BTEST_ASSERT_EQUAL("%d", num_calls, 1);
+	BTEST_ASSERT_EQUAL("%d", table[1].fn(21), 42);
+
+	// Same function, same source file: the same stub as BSFN gives
+	BTEST_EXPECT(table[0].fn == BSFN(callback));
+	BTEST_EXPECT(second_slot == table[0].fn);
+
+	bsfn_ctx_destroy(ctx);
+}
+
 static int num_v1_calls = 0;
 static int num_v2_calls = 0;
 

@@ -387,9 +387,9 @@ bco_static(void, worker_plain, int n) {
 	bco_end
 }
 
-static void run_worker_v1(bco_t* coro, void* args) { worker_v1(coro, args); }
-static void run_worker_v2(bco_t* coro, void* args) { worker_v2(coro, args); }
-static void run_worker_plain(bco_t* coro, void* args) { worker_plain(coro, args); }
+static void run_worker_v1(bco_t* coro, void* args) { worker_v1.bco__fn(coro, args); }
+static void run_worker_v2(bco_t* coro, void* args) { worker_v2.bco__fn(coro, args); }
+static void run_worker_plain(bco_t* coro, void* args) { worker_plain.bco__fn(coro, args); }
 
 BTEST(recv, a_plain_receive_blocks_a_reload) {
 	worker_build = run_worker_plain;
@@ -456,9 +456,9 @@ bco_static(void, parent_v1, int n) {
 	trace("parent:cleanup");
 }
 
-static void run_leaf_v1(bco_t* coro, void* args) { leaf_v1(coro, args); }
-static void run_leaf_v2(bco_t* coro, void* args) { leaf_v2(coro, args); }
-static void run_parent_v1(bco_t* coro, void* args) { parent_v1(coro, args); }
+static void run_leaf_v1(bco_t* coro, void* args) { leaf_v1.bco__fn(coro, args); }
+static void run_leaf_v2(bco_t* coro, void* args) { leaf_v2.bco__fn(coro, args); }
+static void run_parent_v1(bco_t* coro, void* args) { parent_v1.bco__fn(coro, args); }
 
 // The parent carries on after a reload killed the waiting leaf. The wait it
 // registered at the root must go with it, or a later send would write into
@@ -506,7 +506,7 @@ bco_static(void, worker_v1_grown, int n) {
 	trace("grown:cleanup");
 }
 
-static void run_worker_v1_grown(bco_t* coro, void* args) { worker_v1_grown(coro, args); }
+static void run_worker_v1_grown(bco_t* coro, void* args) { worker_v1_grown.bco__fn(coro, args); }
 
 // The receiver was reloaded along with the type, so the new build of the
 // sender and the new build of the receiver agree on the layout. The old size

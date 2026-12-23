@@ -25,6 +25,13 @@
  *
  * @snippet samples/bsfn.c bsfn_module
  *
+ * @ref BSFN is an expression that is only valid inside a function.
+ *
+ * When a file scope constant expression is needed, use @ref BSFN_STATIC_INIT and
+ * @ref BSFN_STATIC_BIND.
+ *
+ * @snippet samples/bsfn.c bsfn_static
+ *
  * Define `BSFN_NO_RELOAD` (typically in release builds where modules are
  * statically linked) to turn @ref BSFN into a zero-cost passthrough and every
  * function into a no-op.
@@ -230,9 +237,55 @@ bsfn_unbind(bsfn_ctx_t* ctx) {
 		bsfn__load_slot(&bsfn__slot); \
 	})))
 
+/**
+ * The initial value of a slot that @ref BSFN_STATIC_BIND fills.
+ *
+ * This is a constant expression of the same type as `&FN`, so it can
+ * initialize an object at file scope, where @ref BSFN cannot be used.
+ * The value is null until @ref bsfn_bind is called.
+ *
+ * @param FN A function, the same must be given to @ref BSFN_STATIC_BIND.
+ *
+ * @see BSFN_STATIC_BIND
+ */
+#define BSFN_STATIC_INIT(FN) ((__typeof__(&(FN)))0)
+
+/**
+ * Bind a stable pointer.
+ *
+ * This is a declaration at file scope.
+ *
+ * `SLOT` must be:
+ *
+ * - An lvalue of a pointer to function type, with static storage.
+ * - **Not** declared `const`.
+ * - Initialized with @ref BSFN_STATIC_INIT.
+ *
+ * @param SLOT Where the stable pointer goes.
+ * @param FN The function.
+ *
+ * @see BSFN_STATIC_INIT
+ */
+#define BSFN_STATIC_BIND(SLOT, FN) \
+	_Static_assert(sizeof(SLOT) == sizeof(bsfn_fn_t), "The slot is not a pointer to function"); \
+	__attribute__((retain, used, section("bsfn__regs"), aligned(sizeof(void*)))) \
+	static const bsfn_reg_t BSFN__CONCAT(BSFN__CONCAT(bsfn__static_reg_, FN), BSFN__CONCAT(_, __LINE__)) = { \
+		.name = __FILE__ ":" #FN, \
+		.fn = (bsfn_fn_t)&(FN), \
+		.slot = (bsfn_fn_t*)&(SLOT), \
+	}
+
+/** @cond */
+#define BSFN__CONCAT(LHS, RHS) BSFN__CONCAT2(LHS, RHS)
+#define BSFN__CONCAT2(LHS, RHS) LHS##RHS
+/** @endcond */
+
 #else /* BSFN_NO_RELOAD */
 
 #define BSFN(FN) (FN)
+#define BSFN_STATIC_INIT(FN) (FN)
+#define BSFN_STATIC_BIND(SLOT, FN) \
+	_Static_assert(sizeof(SLOT) == sizeof(bsfn_fn_t), "The slot is not a pointer to function")
 
 static inline bsfn_ctx_t*
 bsfn_ctx_create(void* memctx) {
@@ -494,7 +547,10 @@ bsfn__bind(bsfn_ctx_t* ctx, const bsfn_reg_t* begin, const bsfn_reg_t* end) {
 			if (rec == NULL) { continue; }
 		}
 		*(bsfn_fn_t volatile*)rec->target = reg->fn;
-		*reg->slot = rec->code;
+		// A slot declared with BSFN_STATIC_BIND is a pointer to function of
+		// the user's own type.
+		// Use memcpy to comply with strict aliasing.
+		memcpy(reg->slot, &rec->code, sizeof(rec->code));
 	}
 }
 

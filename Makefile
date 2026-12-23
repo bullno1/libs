@@ -13,11 +13,11 @@ doc/index.html: Doxyfile README.md $(wildcard *.h)
 	doxygen
 
 # bsfn only supports Linux: the test dlopens two builds of the same module
-bin/bsfn_module1.so: tests/bsfn/module/module.c bsfn.h
+bin/bsfn_module1.so: tests/bsfn/module/module.c tests/bsfn/module/module.h bsfn.h bco.h
 	mkdir -p bin
 	$(CC) $(CFLAGS) -fPIC -shared -DBSFN_MODULE_VARIANT=1 $< -o $@
 
-bin/bsfn_module2.so: tests/bsfn/module/module.c bsfn.h
+bin/bsfn_module2.so: tests/bsfn/module/module.c tests/bsfn/module/module.h bsfn.h bco.h
 	mkdir -p bin
 	$(CC) $(CFLAGS) -fPIC -shared -DBSFN_MODULE_VARIANT=2 $< -o $@
 
