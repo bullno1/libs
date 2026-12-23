@@ -89,6 +89,10 @@ $(function() {
 Macros</h2></td></tr>
 <tr class="memitem:aca3d3f34199c8b533c3a118a41322ecc" id="r_aca3d3f34199c8b533c3a118a41322ecc"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aca3d3f34199c8b533c3a118a41322ecc">BSFN</a>(FN)</td></tr>
 <tr class="memdesc:aca3d3f34199c8b533c3a118a41322ecc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wrap a function, yielding a stable pointer to it.  <br /></td></tr>
+<tr class="memitem:a956dd433c9d78715db26fd3c5ca8b2b4" id="r_a956dd433c9d78715db26fd3c5ca8b2b4"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a956dd433c9d78715db26fd3c5ca8b2b4">BSFN_STATIC_INIT</a>(FN)</td></tr>
+<tr class="memdesc:a956dd433c9d78715db26fd3c5ca8b2b4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The initial value of a slot that <a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a> fills.  <br /></td></tr>
+<tr class="memitem:a7bfd37cd341f83a4af82e3ad76b8c9ea" id="r_a7bfd37cd341f83a4af82e3ad76b8c9ea"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a>(SLOT,  FN)</td></tr>
+<tr class="memdesc:a7bfd37cd341f83a4af82e3ad76b8c9ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bind a stable pointer.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -122,6 +126,9 @@ Functions</h2></td></tr>
 <div class="line">    <span class="comment">// bsfn_bind repoints the stubs at the new code.</span></div>
 <div class="line">    module_entry(&amp;host, <span class="keyword">true</span>);</div>
 <div class="line"> </div>
+<div class="line">    <span class="comment">// Bound by now, and the same pointers after every reload</span></div>
+<div class="line">    commands[0].run();</div>
+<div class="line"> </div>
 <div class="line">    <span class="comment">// Main loop</span></div>
 <div class="line">    <span class="comment">// while (running) { bresmon_check(host.mon, false); ... }</span></div>
 <div class="line"> </div>
@@ -152,6 +159,28 @@ Functions</h2></td></tr>
 <div class="line">        );</div>
 <div class="line">    }</div>
 <div class="line">}</div>
+</div><!-- fragment --><p><a class="el" href="#aca3d3f34199c8b533c3a118a41322ecc">BSFN</a> is an expression that is only valid inside a function.</p>
+<p>When a file scope constant expression is needed, use <a class="el" href="#a956dd433c9d78715db26fd3c5ca8b2b4">BSFN_STATIC_INIT</a> and <a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a>.</p>
+<div class="fragment"><div class="line"><span class="keyword">static</span> <span class="keywordtype">void</span></div>
+<div class="line">cmd_help(<span class="keywordtype">void</span>) {</div>
+<div class="line">}</div>
+<div class="line"> </div>
+<div class="line"><span class="keyword">static</span> <span class="keywordtype">void</span></div>
+<div class="line">cmd_quit(<span class="keywordtype">void</span>) {</div>
+<div class="line">}</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">// BSFN is an expression for use in a function.</span></div>
+<div class="line"><span class="comment">// A table at file scope takes its stable pointers from bsfn_bind instead.</span></div>
+<div class="line"><span class="comment">// It cannot be const: bsfn_bind writes to it on every load.</span></div>
+<div class="line"><span class="keyword">static</span> <span class="keyword">struct </span>{</div>
+<div class="line">    <span class="keyword">const</span> <span class="keywordtype">char</span>* name;</div>
+<div class="line">    void (*run)(void);</div>
+<div class="line">} commands[] = {</div>
+<div class="line">    { .name = <span class="stringliteral">&quot;help&quot;</span>, .run = <a class="code hl_define" href="#a956dd433c9d78715db26fd3c5ca8b2b4">BSFN_STATIC_INIT</a>(cmd_help) },</div>
+<div class="line">    { .name = <span class="stringliteral">&quot;quit&quot;</span>, .run = <a class="code hl_define" href="#a956dd433c9d78715db26fd3c5ca8b2b4">BSFN_STATIC_INIT</a>(cmd_quit) },</div>
+<div class="line">};</div>
+<div class="line"><a class="code hl_define" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a>(commands[0].run, cmd_help);</div>
+<div class="line"><a class="code hl_define" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a>(commands[1].run, cmd_quit);</div>
 </div><!-- fragment --><p>Define <span class="tt">BSFN_NO_RELOAD</span> (typically in release builds where modules are statically linked) to turn <a class="el" href="#aca3d3f34199c8b533c3a118a41322ecc">BSFN</a> into a zero-cost passthrough and every function into a no-op.</p>
 <dl class="section remark"><dt>Remarks</dt><dd>Hot reloading is only supported on x86_64 unix with GCC or Clang. MSVC is always built in passthrough mode: <a class="el" href="#aca3d3f34199c8b533c3a118a41322ecc">BSFN</a> relies on a statement expression to register a function from within an expression, which MSVC does not have. On other unsupported targets, define <span class="tt">BSFN_NO_RELOAD</span> explicitly.</dd>
 <dd>
@@ -194,6 +223,79 @@ Build and link flags that affect correctness:</dd></dl>
 <p>Wrap a function, yielding a stable pointer to it. </p>
 <p>This is an expression and has the same type as <span class="tt">&amp;FN</span>. The returned pointer never changes across reloads of the module containing <span class="tt">FN</span>; use it anywhere a callback would outlive the current module.</p>
 <p><span class="tt">FN</span> must be a function, not a function pointer variable. <a class="el" href="#a0223bf56e0840217142136429c1c9622">bsfn_bind</a> must have been called in the current module beforehand. </p>
+
+</div>
+</div>
+<a id="a7bfd37cd341f83a4af82e3ad76b8c9ea" name="a7bfd37cd341f83a4af82e3ad76b8c9ea"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">&#9670;&#160;</a></span>BSFN_STATIC_BIND</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define BSFN_STATIC_BIND</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>SLOT</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>FN</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">    <span class="keyword">_Static_assert</span>(<span class="keyword">sizeof</span>(SLOT) == <span class="keyword">sizeof</span>(bsfn_fn_t), <span class="stringliteral">&quot;The slot is not a pointer to function&quot;</span>); \</div>
+<div class="line">    __attribute__((retain, used, section(<span class="stringliteral">&quot;bsfn__regs&quot;</span>), aligned(<span class="keyword">sizeof</span>(<span class="keywordtype">void</span>*)))) \</div>
+<div class="line">    <span class="keyword">static</span> <span class="keyword">const</span> bsfn_reg_t BSFN__CONCAT(BSFN__CONCAT(bsfn__static_reg_, FN), BSFN__CONCAT(_, __LINE__)) = { \</div>
+<div class="line">        .name = __FILE__ <span class="stringliteral">&quot;:&quot;</span> #FN, \</div>
+<div class="line">        .fn = (bsfn_fn_t)&amp;(FN), \</div>
+<div class="line">        .slot = (bsfn_fn_t*)&amp;(SLOT), \</div>
+<div class="line">    }</div>
+</div><!-- fragment -->
+<p>Bind a stable pointer. </p>
+<p>This is a declaration at file scope.</p>
+<p><span class="tt">SLOT</span> must be:</p>
+<ul>
+<li>An lvalue of a pointer to function type, with static storage.</li>
+<li><b>Not</b> declared <span class="tt">const</span>.</li>
+<li>Initialized with <a class="el" href="#a956dd433c9d78715db26fd3c5ca8b2b4">BSFN_STATIC_INIT</a>.</li>
+</ul>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">SLOT</td><td>Where the stable pointer goes. </td></tr>
+    <tr><td class="paramname">FN</td><td>The function.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a956dd433c9d78715db26fd3c5ca8b2b4" title="The initial value of a slot that BSFN_STATIC_BIND fills.">BSFN_STATIC_INIT</a> </dd></dl>
+
+</div>
+</div>
+<a id="a956dd433c9d78715db26fd3c5ca8b2b4" name="a956dd433c9d78715db26fd3c5ca8b2b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a956dd433c9d78715db26fd3c5ca8b2b4">&#9670;&#160;</a></span>BSFN_STATIC_INIT</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define BSFN_STATIC_INIT</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>FN</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">((__typeof__(&amp;(FN)))0)</div>
+</div><!-- fragment -->
+<p>The initial value of a slot that <a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a> fills. </p>
+<p>This is a constant expression of the same type as <span class="tt">&amp;FN</span>, so it can initialize an object at file scope, where <a class="el" href="#aca3d3f34199c8b533c3a118a41322ecc">BSFN</a> cannot be used. The value is null until <a class="el" href="#a0223bf56e0840217142136429c1c9622">bsfn_bind</a> is called.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">FN</td><td>A function, the same must be given to <a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea">BSFN_STATIC_BIND</a>.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a7bfd37cd341f83a4af82e3ad76b8c9ea" title="Bind a stable pointer.">BSFN_STATIC_BIND</a> </dd></dl>
 
 </div>
 </div>

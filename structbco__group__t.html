@@ -93,13 +93,13 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A set of coroutines. </p>
 <p>A coroutine joins a group when it is spawned with <a class="el" href="structbco__spawn__opts__t.html#a2a113691d35da60fa23c9d6454e8dd39">bco_spawn_opts_t::group</a> set, or when it is copied with <a class="el" href="bco_8h.html#a306236fdd099d61cce15b4609ab07ac0">bco_copy</a> from a member.</p>
-<p>A group always holds exactly its live coroutines. Subcoroutines from <a class="el" href="bco_8h.html#a06625dcae87fbf16664551b2532f1f0d">bco_call</a> are never members: they are reloaded along with their root.</p>
+<p>A group always holds exactly its live coroutines. Subcoroutines from <a class="el" href="bco_8h.html#a4d3c3fc34dc3b64c8bc8b2a6e2fc7106">bco_call</a> are never members: they are reloaded along with their root.</p>
 <p>Example:</p>
 <div class="fragment"><div class="line">    <span class="keyword">static</span> <a class="code hl_struct" href="structbco__group__t.html">bco_group_t</a> group = { 0 };</div>
 <div class="line">    <span class="keyword">const</span> <a class="code hl_struct" href="structbco__spawn__opts__t.html">bco_spawn_opts_t</a> grouped = { .stack_size = 512, .group = &amp;group };</div>
 <div class="line">    <span class="comment">// The storage of a member starts zeroed, which reads as terminated</span></div>
 <div class="line">    <a class="code hl_typedef" href="bco_8h.html#aa3fa918011dfc80578b6328037c5596f">bco_t</a>* member = calloc(1, <a class="code hl_function" href="bco_8h.html#a313614af83ada87aaaf1f59f11a920ff">bco_mem_size</a>(grouped.<a class="code hl_variable" href="structbco__spawn__opts__t.html#adc0bd8ab95296489c52d9be08e7be3b1">stack_size</a>));</div>
-<div class="line">    <a class="code hl_define" href="bco_8h.html#a60bab45dc1ddd582bd17068d0d69b127">bco_spawn_ex</a>(member, &amp;grouped, reloadable, 3);</div>
+<div class="line">    <a class="code hl_define" href="bco_8h.html#a3c62be3058650ae2dada64bba2b2033c">bco_spawn_ex</a>(member, &amp;grouped, reloadable, 3);</div>
 <div class="line">    <a class="code hl_function" href="bco_8h.html#ab4aaf11162454e43a2c420ac98b04b5b">bco_resume</a>(member);</div>
 <div class="line"> </div>
 <div class="line">    <span class="comment">// The host reloads every member at once instead of keeping its own list</span></div>
