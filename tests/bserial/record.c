@@ -90,6 +90,111 @@ BTEST(record, missing_fields) {
 	BTEST_ASSERT(memcmp(rec_with_table.table, rec.table, sizeof(rec.table[0]) * rec.table_len) == 0);
 }
 
+// A record gains a key and still reads what was written before it had the
+// key: the field is left as it was before the read.
+typedef struct {
+	int id;
+	int level;
+	int extra;
+} versioned_t;
+
+// A key that is read is recognized by the address of its name. One buffer
+// names `extra` for both records below, so that they share the address
+// whether or not the compiler pools equal string literals.
+static const char key_extra[] = "extra";
+
+// The record as it was first written, before it had `extra`
+static bserial_status_t
+serialize_v1(bserial_ctx_t* ctx, versioned_t* rec) {
+	BSERIAL_RECORD(ctx) {
+		BSERIAL_KEY(ctx, id) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->id));
+		}
+
+		BSERIAL_KEY(ctx, level) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->level));
+		}
+	}
+
+	return bserial_status(ctx);
+}
+
+static bserial_status_t
+serialize_v2(bserial_ctx_t* ctx, versioned_t* rec) {
+	BSERIAL_RECORD(ctx) {
+		BSERIAL_KEY(ctx, id) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->id));
+		}
+
+		BSERIAL_KEY(ctx, level) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->level));
+		}
+
+		if (bserial_key(ctx, key_extra, sizeof(key_extra) - 1)) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->extra));
+		}
+	}
+
+	return bserial_status(ctx);
+}
+
+// A record of another type, read just before the v1 record, with a key of
+// the same name where the v1 record ends. What its read left behind must not
+// be taken for the key that the v1 record lacks.
+typedef struct {
+	int a;
+	int b;
+	int extra;
+} neighbour_t;
+
+static bserial_status_t
+serialize_neighbour(bserial_ctx_t* ctx, neighbour_t* rec) {
+	BSERIAL_RECORD(ctx) {
+		BSERIAL_KEY(ctx, a) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->a));
+		}
+
+		BSERIAL_KEY(ctx, b) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->b));
+		}
+
+		if (bserial_key(ctx, key_extra, sizeof(key_extra) - 1)) {
+			BSERIAL_CHECK_STATUS(bserial_any_int(ctx, &rec->extra));
+		}
+	}
+
+	return bserial_status(ctx);
+}
+
+BTEST(record, missing_key) {
+	neighbour_t neighbour = { .a = 1, .b = 2, .extra = 3 };
+	versioned_t written = { .id = 4, .level = 5 };
+	int next = 6;
+
+	bserial_ctx_t* ctx = common_fixture.out_ctx;
+	BTEST_ASSERT(serialize_neighbour(ctx, &neighbour) == BSERIAL_OK);
+	BTEST_ASSERT(serialize_v1(ctx, &written) == BSERIAL_OK);
+	BTEST_ASSERT(bserial_any_int(ctx, &next) == BSERIAL_OK);
+
+	hex_dump(common_fixture.mem_out.mem, common_fixture.mem_out.len);
+	ctx = common_fixture_make_in_ctx();
+
+	neighbour_t neighbour_read = { 0 };
+	BTEST_ASSERT(serialize_neighbour(ctx, &neighbour_read) == BSERIAL_OK);
+	BTEST_ASSERT(neighbour_read.extra == neighbour.extra);
+
+	versioned_t read = { .id = -1, .level = -1, .extra = -1 };
+	BTEST_ASSERT(serialize_v2(ctx, &read) == BSERIAL_OK);
+	BTEST_ASSERT(read.id == written.id);
+	BTEST_ASSERT(read.level == written.level);
+	BTEST_ASSERT(read.extra == -1);
+
+	// What follows the record is still there to read
+	int next_read = 0;
+	BTEST_ASSERT(bserial_any_int(ctx, &next_read) == BSERIAL_OK);
+	BTEST_ASSERT(next_read == next);
+}
+
 // A record whose first member is another record shares its address with that
 // member. Nesting must still be detected through the key/value state, not by
 // address.

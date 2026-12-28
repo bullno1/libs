@@ -2836,7 +2836,7 @@ bserial_key(bserial_ctx_t* ctx, const char* name, uint64_t len) {
 				++scope->iterator;
 				return false;
 			case BSERIAL_RECORD_VALUE_IO:
-				if (name == scope->record_schema[scope->iterator].field_name) {
+				if (scope->iterator < scope->len && name == scope->record_schema[scope->iterator].field_name) {
 					++scope->iterator;
 					scope->value_pending = true;
 					return true;
