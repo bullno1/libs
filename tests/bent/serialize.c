@@ -194,6 +194,20 @@ BTEST(serialize, find_by_name) {
 	BTEST_EXPECT(bent_find_sys("nope").def == NULL);
 }
 
+// A definition holds the name it was defined with once a world is initialized
+BTEST(serialize, name_of_a_definition) {
+	BTEST_EXPECT(strcmp(link.def->name, "link") == 0);
+	BTEST_EXPECT(strcmp(position.def->name, "position") == 0);
+	BTEST_EXPECT(bent_find_comp(link.def->name).def == link.def);
+
+	int num_named = 0;
+	BENT_FOREACH_COMP(itr) {
+		BTEST_EXPECT(itr.comp.def->name == itr.name);
+		++num_named;
+	}
+	BTEST_EXPECT(num_named > 0);
+}
+
 BTEST(serialize, null_handle) {
 	bent_world_t* world = fixture.world;
 

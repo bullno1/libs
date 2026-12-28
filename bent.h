@@ -341,6 +341,13 @@ typedef struct {
 	 * @ref BENT_COMP_TRANSIENT, see bent_comp_save_mode().
 	 */
 	bent_serialize_fn_t serialize;
+
+	/**
+	 * The name the component type was defined with.
+	 *
+	 * It is `NULL` until a world has been initialized.
+	 */
+	const char* name;
 } bent_comp_def_t;
 
 /**
@@ -3186,6 +3193,7 @@ bent_init(bent_world_t** world_ptr, void* memctx) {
 		}
 
 		world->num_components = reg->id > world->num_components ? reg->id : world->num_components;
+		((bent_comp_def_t*)reg->def)->name = itr->name;
 		bent_comp_init(
 			world,
 			&world->components[reg->id - 1],
