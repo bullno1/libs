@@ -7,10 +7,17 @@ BENT_MSG(hit_msg) { bent_t source; int amount; };
 BENT_MSG(echo_msg) { int depth; double value; };
 BENT_MSG(unused_msg) { int x; };
 BENT_MSG(tick_msg) { int turn; };
+BENT_MSG(grow_msg) { int x; };
+BENT_MSG(ask_msg) { int* answer; };
+BENT_MSG(relay_ask_msg) { int x; };
+BENT_MSG(reap_msg) { int x; };
+BENT_MSG(twin_msg) { int x; };
 
 // Nobody but the systems below know about these
 BENT_TAG_COMP(chatty)
 BENT_TAG_COMP(loud)
+BENT_TAG_COMP(twin)
+BENT_TAG_COMP(seed)
 
 typedef struct {
 	const char* sys;
@@ -49,6 +56,30 @@ record(const char* sys, const char* msg, bent_t entity, int amount, int depth, d
 		.depth = depth,
 		.value = value,
 	};
+}
+
+static int
+count_echoes(int depth) {
+	int count = 0;
+	for (int i = 0; i < log.num_events; ++i) {
+		const event_t* event = &log.events[i];
+		if (strcmp(event->msg, "echo") == 0 && (depth == 0 || event->depth == depth)) {
+			++count;
+		}
+	}
+	return count;
+}
+
+// Index of the first matching event, -1 when there is none
+static int
+find_event(const char* sys, const char* msg) {
+	for (int i = 0; i < log.num_events; ++i) {
+		const event_t* event = &log.events[i];
+		if (strcmp(event->sys, sys) == 0 && strcmp(event->msg, msg) == 0) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 static int
@@ -146,9 +177,13 @@ BENT_DEFINE_SYS(relay_sys) = {
 typedef struct {
 	// Number of echoes sent per hit, at least 1
 	int fanout;
-	// Remove basic_component2 from the entity after sending the echoes
+	// Remove basic_component2 from the entity after sending the echoes, then
+	// send one more
 	bool remove_comp2;
 } chatty_sys_t;
+
+// The value of the echo sent after the removal
+#define ECHO_AFTER_REMOVAL -1.0
 
 static void
 chatty_on_hit(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
@@ -158,13 +193,15 @@ chatty_on_hit(void* userdata, bent_world_t* world, bent_t entity, const void* ms
 
 	int fanout = sys->fanout > 0 ? sys->fanout : 1;
 	for (int i = 0; i < fanout; ++i) {
-		// Built on this stack frame: it has to be copied to survive
 		echo_msg_t echo = bent_msg(echo_msg){ .depth = 1, .value = hit->amount + i * 0.5 };
 		bent_send(world, entity, echo_msg, echo);
 	}
+	// How many echoes were delivered by the time the sends returned
+	record("chatty", "sent", entity, count_echoes(0), 0, 0.0);
 
 	if (sys->remove_comp2) {
 		bent_remove(world, entity, basic_component2);
+		bent_send(world, entity, echo_msg, { .depth = 3, .value = ECHO_AFTER_REMOVAL });
 	}
 }
 
@@ -174,6 +211,8 @@ chatty_on_echo(void* userdata, bent_world_t* world, bent_t entity, const void* m
 	record("chatty", "echo", entity, 0, echo->depth, echo->value);
 	if (echo->depth < 3) {
 		bent_send(world, entity, echo_msg, { .depth = echo->depth + 1, .value = echo->value });
+		// How many of the next depth were delivered by the time the send returned
+		record("chatty", "sent", entity, count_echoes(echo->depth + 1), echo->depth, echo->value);
 	}
 }
 
@@ -209,6 +248,152 @@ BENT_DEFINE_SYS(loud_sys) = {
 	.handlers = BENT_MSG_HANDLERS(
 		{ &hit_msg, loud_on_hit }
 	),
+};
+
+// }}}
+
+// grow_sys: changes the entity from inside a handler {{{
+
+static void
+grow_on_grow(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	record("grow", "begin", entity, 0, 0, 0.0);
+	bent_add(world, entity, loud, NULL);
+	record("grow", "end", entity, 0, 0, 0.0);
+}
+
+BENT_DEFINE_SYS(grow_sys) = {
+	.require = BENT_COMP_LIST(&basic_component),
+	.handlers = BENT_MSG_HANDLERS(
+		{ &grow_msg, grow_on_grow }
+	),
+};
+
+// }}}
+
+// ask_sys: answers through the message, and asks from inside a handler {{{
+
+static void
+ask_on_ask(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	const ask_msg_t* ask = msg;
+	*ask->answer = 42;
+}
+
+static void
+ask_on_relay_ask(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	// On this stack frame: the answer has to be in before the send returns
+	int answer = 0;
+	bent_send(world, entity, ask_msg, { .answer = &answer });
+	record("ask", "answer", entity, answer, 0, 0.0);
+}
+
+BENT_DEFINE_SYS(ask_sys) = {
+	.require = BENT_COMP_LIST(&basic_component),
+	.handlers = BENT_MSG_HANDLERS(
+		{ &ask_msg, ask_on_ask },
+		{ &relay_ask_msg, ask_on_relay_ask }
+	),
+};
+
+// }}}
+
+// reaper_sys: destroys the entity from inside a handler {{{
+
+static void
+reaper_on_reap(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	bent_destroy(world, entity);
+	// Whether it is still there once the destruction returned
+	record("reaper", "reaped", entity, bent_has(world, entity, basic_component), 0, 0.0);
+}
+
+BENT_DEFINE_SYS(reaper_sys) = {
+	.require = BENT_COMP_LIST(&basic_component),
+	.handlers = BENT_MSG_HANDLERS(
+		{ &reap_msg, reaper_on_reap }
+	),
+};
+
+// }}}
+
+// twin_a_sys and twin_b_sys: both send from their add and remove callbacks {{{
+// Whichever is registered first is notified first: in between, only one of
+// them has been.
+
+static void
+twin_a_add(void* userdata, bent_world_t* world, bent_t entity) {
+	record("twin_a", "add", entity, 0, 0, 0.0);
+	bent_send(world, entity, twin_msg, { 0 });
+}
+
+static void
+twin_a_remove(void* userdata, bent_world_t* world, bent_t entity) {
+	record("twin_a", "remove", entity, 0, 0, 0.0);
+	bent_send(world, entity, twin_msg, { 0 });
+}
+
+static void
+twin_a_on_twin(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	record("twin_a", "twin", entity, 0, 0, 0.0);
+}
+
+BENT_DEFINE_SYS(twin_a_sys) = {
+	.require = BENT_COMP_LIST(&twin),
+	.add = twin_a_add,
+	.remove = twin_a_remove,
+	.handlers = BENT_MSG_HANDLERS(
+		{ &twin_msg, twin_a_on_twin }
+	),
+};
+
+static void
+twin_b_add(void* userdata, bent_world_t* world, bent_t entity) {
+	record("twin_b", "add", entity, 0, 0, 0.0);
+	bent_send(world, entity, twin_msg, { 0 });
+}
+
+static void
+twin_b_remove(void* userdata, bent_world_t* world, bent_t entity) {
+	record("twin_b", "remove", entity, 0, 0, 0.0);
+	bent_send(world, entity, twin_msg, { 0 });
+}
+
+static void
+twin_b_on_twin(void* userdata, bent_world_t* world, bent_t entity, const void* msg) {
+	record("twin_b", "twin", entity, 0, 0, 0.0);
+}
+
+BENT_DEFINE_SYS(twin_b_sys) = {
+	.require = BENT_COMP_LIST(&twin),
+	.add = twin_b_add,
+	.remove = twin_b_remove,
+	.handlers = BENT_MSG_HANDLERS(
+		{ &twin_msg, twin_b_on_twin }
+	),
+};
+
+// }}}
+
+// seed_sys: from its add callback, tries to change its entity, by itself and
+// through a handler {{{
+
+typedef struct {
+	void* added;
+	bent_t sprout;
+} seed_sys_t;
+
+static void
+seed_add(void* userdata, bent_world_t* world, bent_t entity) {
+	seed_sys_t* sys = userdata;
+
+	sys->added = bent_add(world, entity, basic_component2, NULL);
+	sys->sprout = bent_create(world);
+	// grow_sys adds a component from its handler, which runs in here
+	bent_send(world, entity, grow_msg, { 0 });
+}
+
+BENT_DEFINE_SYS(seed_sys) = {
+	.size = sizeof(seed_sys_t),
+	.require = BENT_COMP_LIST(&seed),
+	.add = seed_add,
 };
 
 // }}}
@@ -271,7 +456,7 @@ BTEST(message, value_form) {
 	BTEST_EXPECT_EQUAL("%d", log.events[1].amount, 9);
 }
 
-BTEST(message, nested_sends_are_queued) {
+BTEST(message, nested_sends_are_delivered_at_once) {
 	bent_world_t* world = fixture.world;
 
 	bent_t ent = bent_create(world);
@@ -279,22 +464,33 @@ BTEST(message, nested_sends_are_queued) {
 	bent_add(world, ent, chatty, NULL);
 
 	// The hit: hit_sys2 and chatty_sys.
-	// Queued: echo depth 1 -> hit_sys2 and chatty_sys, which queues depth 2, etc.
+	// chatty_sys answers with an echo of depth 1 -> hit_sys2 and chatty_sys,
+	// which sends depth 2, etc.
 	bent_send(world, ent, hit_msg, { .amount = 4 });
 
 	BTEST_EXPECT_EQUAL("%d", count_events(NULL, "hit"), 2);
 	BTEST_EXPECT_EQUAL("%d", count_events("hit_sys2", "echo"), 3);
 	BTEST_EXPECT_EQUAL("%d", count_events("chatty", "echo"), 3);
-	BTEST_EXPECT_EQUAL("%d", log.num_events, 8);
 
-	// Every handler of a message runs before anything it queued
-	BTEST_EXPECT(strcmp(log.events[0].msg, "hit") == 0);
-	BTEST_EXPECT(strcmp(log.events[1].msg, "hit") == 0);
-	for (int i = 2; i < log.num_events; ++i) {
+	// A send returns once everything that follows from it is delivered
+	BTEST_EXPECT_EQUAL("%d", count_events("chatty", "sent"), 3);
+	for (int i = 0; i < log.num_events; ++i) {
 		const event_t* event = &log.events[i];
-		BTEST_EXPECT(strcmp(event->msg, "echo") == 0);
-		BTEST_EXPECT_EQUAL("%d", event->depth, (i - 2) / 2 + 1);
-		// The payload was copied from the sender's stack frame
+		if (strcmp(event->msg, "sent") != 0) { continue; }
+
+		if (event->depth == 0) {
+			// Sent from the hit: the whole chain
+			BTEST_EXPECT_EQUAL("%d", event->amount, 6);
+		} else {
+			// Sent from an echo: the next depth, to both systems
+			BTEST_EXPECT_EQUAL("%d", event->amount, 2);
+		}
+	}
+	for (int i = 0; i < log.num_events; ++i) {
+		const event_t* event = &log.events[i];
+		if (strcmp(event->msg, "echo") != 0) { continue; }
+
+		// Read from the sender's stack frame
 		BTEST_EXPECT_EQUAL("%f", event->value, 4.0);
 	}
 }
@@ -313,21 +509,18 @@ BTEST(message, many_nested_sends) {
 	// 100 echoes per depth, 3 depths, 2 systems each
 	BTEST_EXPECT_EQUAL("%d", count_events(NULL, "echo"), 100 * 3 * 2);
 
-	// Queued in rounds: all of depth 1, then all of depth 2, then 3
-	// Within a round, in the order they were sent
-	int index = 2;
-	for (int depth = 1; depth <= 3; ++depth) {
-		for (int i = 0; i < 100; ++i) {
-			for (int sys = 0; sys < 2; ++sys) {
-				const event_t* event = &log.events[index++];
-				BTEST_EXPECT_EQUAL("%d", event->depth, depth);
-				BTEST_EXPECT_EQUAL("%f", event->value, 1.0 + i * 0.5);
-			}
-		}
+	// One chain after another, each done before the next is sent
+	int num_echoes = 0;
+	for (int i = 0; i < log.num_events; ++i) {
+		const event_t* event = &log.events[i];
+		if (strcmp(event->msg, "echo") != 0) { continue; }
+
+		BTEST_EXPECT_EQUAL("%f", event->value, 1.0 + (num_echoes / 6) * 0.5);
+		++num_echoes;
 	}
 }
 
-BTEST(message, queued_send_uses_current_membership) {
+BTEST(message, handler_decides_who_else_receives) {
 	bent_world_t* world = fixture.world;
 	chatty_sys_t* chatty_data = bent_get_sys_data(world, chatty_sys);
 	chatty_data->remove_comp2 = true;
@@ -338,29 +531,168 @@ BTEST(message, queued_send_uses_current_membership) {
 
 	bent_send(world, ent, hit_msg, { .amount = 1 });
 
-	// The first echo was sent before the removal so it is delivered before
-	// hit_sys2 is told about it.
-	// The rest come after and are dropped.
-	BTEST_EXPECT_EQUAL("%d", count_events("hit_sys2", "hit"), 1);
-	BTEST_EXPECT_EQUAL("%d", count_events("hit_sys2", "echo"), 1);
-	BTEST_EXPECT_EQUAL("%d", count_events("chatty", "echo"), 3);
+	// The chain of echoes was sent before the removal: hit_sys2 received it.
+	// The one sent after did not reach it: the removal was notified on the spot.
+	BTEST_EXPECT_EQUAL("%d", count_events("hit_sys2", "echo"), 3);
+	BTEST_EXPECT_EQUAL("%d", count_events("chatty", "echo"), 4);
+	for (int i = 0; i < log.num_events; ++i) {
+		const event_t* event = &log.events[i];
+		if (strcmp(event->sys, "hit_sys2") != 0) { continue; }
+
+		BTEST_EXPECT(event->value != ECHO_AFTER_REMOVAL);
+	}
+
+	// It received the hit itself if it comes before chatty_sys, and not at
+	// all otherwise
+	int chatty_hit = find_event("chatty", "hit");
+	int hit_sys2_hit = find_event("hit_sys2", "hit");
+	BTEST_EXPECT(hit_sys2_hit < chatty_hit);
+	BTEST_EXPECT(!bent_has(world, ent, basic_component2));
 }
 
-BTEST(message, send_from_add_callback_is_queued) {
+BTEST(message, send_from_add_callback) {
 	bent_world_t* world = fixture.world;
 
 	bent_t ent = bent_create(world);
 	bent_add(world, ent, basic_component, NULL);
 	bent_add(world, ent, loud, NULL);
 
-	// The add callback ran to completion before the message went out
-	BTEST_EXPECT_EQUAL("%d", log.num_events, 4);
+	// The message went out before the add callback was over.
+	// hit_sys1 has known the entity for long, loud_sys since this callback
+	// started.
+	BTEST_ASSERT_EQUAL("%d", log.num_events, 4);
 	BTEST_EXPECT(strcmp(log.events[0].msg, "add") == 0);
-	BTEST_EXPECT(strcmp(log.events[1].msg, "add_done") == 0);
+	BTEST_EXPECT(strcmp(log.events[3].msg, "add_done") == 0);
 	BTEST_EXPECT_EQUAL("%d", count_events("loud", "hit"), 1);
 	BTEST_EXPECT_EQUAL("%d", count_events("hit_sys1", "hit"), 1);
+	BTEST_EXPECT_EQUAL("%d", log.events[1].amount, 7);
 	BTEST_EXPECT_EQUAL("%d", log.events[2].amount, 7);
-	BTEST_EXPECT_EQUAL("%d", log.events[3].amount, 7);
+}
+
+BTEST(message, not_sent_before_add) {
+	bent_world_t* world = fixture.world;
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, twin, NULL);
+
+	// Each twin sends from its add callback.
+	// The first to be notified sends when the other is yet to be: only itself
+	// receives. The second sends to both.
+	int a_add = find_event("twin_a", "add");
+	int b_add = find_event("twin_b", "add");
+	const char* first = a_add < b_add ? "twin_a" : "twin_b";
+	const char* second = a_add < b_add ? "twin_b" : "twin_a";
+	BTEST_EXPECT_EQUAL("%d", count_events(first, "twin"), 2);
+	BTEST_EXPECT_EQUAL("%d", count_events(second, "twin"), 1);
+	BTEST_EXPECT(find_event(second, "twin") > find_event(second, "add"));
+	BTEST_EXPECT_EQUAL("%d", log.num_events, 5);
+
+	// From ordinary code, both have been notified
+	bent_send(world, ent, twin_msg, { 0 });
+	BTEST_EXPECT_EQUAL("%d", log.num_events, 7);
+}
+
+BTEST(message, not_sent_after_remove) {
+	bent_world_t* world = fixture.world;
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, twin, NULL);
+	memset(&log, 0, sizeof(log));
+
+	bent_remove(world, ent, twin);
+
+	// Each twin sends from its remove callback, which has not returned: it
+	// receives what it sends.
+	// The first to be notified sends when the other is yet to be: the other
+	// receives too. The second sends when the first is done: it does not.
+	int a_remove = find_event("twin_a", "remove");
+	int b_remove = find_event("twin_b", "remove");
+	const char* first = a_remove < b_remove ? "twin_a" : "twin_b";
+	const char* second = a_remove < b_remove ? "twin_b" : "twin_a";
+	BTEST_EXPECT_EQUAL("%d", count_events(first, "twin"), 1);
+	BTEST_EXPECT_EQUAL("%d", count_events(second, "twin"), 2);
+	BTEST_EXPECT(find_event(first, "twin") < find_event(second, "remove"));
+	BTEST_EXPECT(find_event(second, "twin") < find_event(second, "remove"));
+	BTEST_EXPECT_EQUAL("%d", log.num_events, 5);
+
+	bent_send(world, ent, twin_msg, { 0 });
+	BTEST_EXPECT_EQUAL("%d", log.num_events, 5);
+}
+
+BTEST(message, handler_changes_from_a_callback_are_ignored) {
+	bent_world_t* world = fixture.world;
+	seed_sys_t* seed_data = bent_get_sys_data(world, seed_sys);
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, basic_component, NULL);
+	int num_ignored = bent_test_num_ignored;
+	bent_add(world, ent, seed, NULL);
+
+	// Neither the add callback nor the handler it reached changed the entity
+	BTEST_EXPECT(seed_data->added == NULL);
+	BTEST_EXPECT(!bent_has(world, ent, basic_component2));
+	BTEST_EXPECT(!bent_has(world, ent, loud));
+	BTEST_EXPECT_EQUAL("%d", bent_test_num_ignored - num_ignored, 2);
+	// A new entity is another matter
+	BTEST_EXPECT(bent_is_active(world, seed_data->sprout));
+	// The handler did run
+	BTEST_EXPECT(find_event("grow", "begin") >= 0);
+	BTEST_EXPECT_EQUAL("%d", count_events("loud", "add"), 0);
+
+	// The same handler reached from ordinary code goes through
+	bent_send(world, ent, grow_msg, { 0 });
+	BTEST_EXPECT(bent_has(world, ent, loud));
+	BTEST_EXPECT_EQUAL("%d", count_events("loud", "add"), 1);
+	BTEST_EXPECT_EQUAL("%d", bent_test_num_ignored - num_ignored, 2);
+}
+
+BTEST(message, handler_changes_are_notified_at_once) {
+	bent_world_t* world = fixture.world;
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, basic_component, NULL);
+
+	bent_send(world, ent, grow_msg, { 0 });
+
+	// loud_sys was notified of the component from inside the handler
+	int begin = find_event("grow", "begin");
+	int end = find_event("grow", "end");
+	int add = find_event("loud", "add");
+	int add_done = find_event("loud", "add_done");
+	BTEST_EXPECT(begin >= 0 && end >= 0 && add >= 0 && add_done >= 0);
+	BTEST_EXPECT(begin < add);
+	BTEST_EXPECT(add_done < end);
+	BTEST_EXPECT_EQUAL("%d", end, log.num_events - 1);
+}
+
+BTEST(message, answered_through_the_message) {
+	bent_world_t* world = fixture.world;
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, basic_component, NULL);
+
+	int answer = 0;
+	bent_send(world, ent, ask_msg, { .answer = &answer });
+	BTEST_EXPECT_EQUAL("%d", answer, 42);
+
+	// The same from inside a handler
+	bent_send(world, ent, relay_ask_msg, { 0 });
+	BTEST_ASSERT_EQUAL("%d", count_events("ask", "answer"), 1);
+	BTEST_EXPECT_EQUAL("%d", log.events[find_event("ask", "answer")].amount, 42);
+}
+
+BTEST(message, destroy_from_a_handler) {
+	bent_world_t* world = fixture.world;
+
+	bent_t ent = bent_create(world);
+	bent_add(world, ent, basic_component, NULL);
+
+	bent_send(world, ent, reap_msg, { 0 });
+
+	// Gone by the time bent_destroy returned to the handler
+	BTEST_ASSERT_EQUAL("%d", count_events("reaper", "reaped"), 1);
+	BTEST_EXPECT_EQUAL("%d", log.events[find_event("reaper", "reaped")].amount, 0);
+	BTEST_EXPECT(!bent_is_active(world, ent));
 }
 
 BTEST(message, not_delivered_while_loading) {
@@ -439,17 +771,18 @@ BTEST(message, broadcast_ignores_matching) {
 	BTEST_EXPECT(bent_equal(log.events[log.num_events - 1].entity, ent));
 }
 
-BTEST(message, nested_broadcast_is_queued) {
+BTEST(message, nested_broadcast_is_delivered_at_once) {
 	bent_world_t* world = fixture.world;
 
 	// Turn 1 goes to the three handlers, the relay broadcasts turn 2 from
-	// inside its handler: queued, then delivered to all three once the outer
-	// delivery is done
+	// inside its handler: all three receive it before the relay's handler is
+	// over, whoever is yet to receive turn 1
 	bent_broadcast(world, tick_msg, { .turn = 1 });
-	BTEST_EXPECT_EQUAL("%d", log.num_events, 6);
-	for (int i = 0; i < 3; ++i) {
-		BTEST_EXPECT_EQUAL("%d", log.events[i].amount, 1);
-		BTEST_EXPECT_EQUAL("%d", log.events[i + 3].amount, 2);
+	BTEST_ASSERT_EQUAL("%d", log.num_events, 6);
+	int relay = find_event("relay", "tick");
+	BTEST_EXPECT_EQUAL("%d", log.events[relay].amount, 1);
+	for (int i = 1; i <= 3; ++i) {
+		BTEST_EXPECT_EQUAL("%d", log.events[relay + i].amount, 2);
 	}
 	BTEST_EXPECT_EQUAL("%d", count_events("relay", "tick"), 2);
 }

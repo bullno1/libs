@@ -120,22 +120,17 @@ BENT_DEFINE_SYS(link_sys) = {
 	.serialize = counting_serialize,
 };
 
-// Adds a transient component from its add callback, like a renderer would
-static void
-cache_builder_add(void* userdata, bent_world_t* world, bent_t entity) {
-	counting_add(userdata, world, entity);
-	bent_add(world, entity, cache, NULL);
-}
-
+// Wants a transient component on each of these, like a renderer would.
+// Its add callback cannot add one: build_caches does.
 BENT_DEFINE_SYS(cache_builder) = {
 	.size = sizeof(counting_sys_t),
 	.require = BENT_COMP_LIST(&position),
-	.add = cache_builder_add,
+	.add = counting_add,
 	.remove = counting_remove,
 };
 
-// Requires the transient component, so it can only be reached through the
-// callback above
+// Requires the transient component, so it can only be reached through
+// build_caches
 BENT_DEFINE_SYS(cache_user) = {
 	.size = sizeof(counting_sys_t),
 	.require = BENT_COMP_LIST(&cache),
@@ -152,6 +147,16 @@ BENT_DEFINE_SYS(cache_hater) = {
 	.add = counting_add,
 	.remove = counting_remove,
 };
+
+// Adds the transient component where it is missing, from ordinary code, as
+// cache_builder's update would
+static void
+build_caches(bent_world_t* world) {
+	bent_query_t missing = bent_query(world, BENT_COMP_LIST(&position), BENT_COMP_LIST(&cache));
+	BENT_FOREACH_QUERY(entity, world, missing) {
+		bent_add(world, entity, cache, NULL);
+	}
+}
 
 BTEST(serialize, save_mode) {
 	bent_comp_def_t tag = { 0 };
@@ -307,7 +312,8 @@ BTEST(serialize, clear) {
 
 	bent_t a = bent_create(world);
 	bent_t b = bent_create(world);
-	bent_add(world, a, position, NULL);  // cache_builder adds a cache
+	bent_add(world, a, position, NULL);
+	build_caches(world);
 	bent_add(world, b, cache, NULL);
 	counting_sys_t* users = bent_get_sys_data(world, cache_user);
 	BTEST_EXPECT_EQUAL("%d", users->num_adds, 2);
@@ -342,6 +348,7 @@ BTEST(serialize, reserve) {
 
 	// A reserved entity is a regular entity
 	bent_add(world, far, position, NULL);
+	build_caches(world);
 	counting_sys_t* builder = bent_get_sys_data(world, cache_builder);
 	BTEST_EXPECT_EQUAL("%d", builder->num_adds, 1);
 	BTEST_EXPECT(bent_has(world, far, cache));
@@ -499,6 +506,7 @@ BTEST(serialize, world_round_trip) {
 	bent_add(world, target, marker, NULL);
 	bent_add(world, lone, position, &(float[2]){ 3.0f, 4.0f });
 	bent_add(world, stale, marker, NULL);
+	build_caches(world);
 	bent_destroy(world, stale);
 	bent_t reused = bent_create(world);  // Takes stale's slot
 	BTEST_EXPECT_EQUAL("%u", reused.index, stale.index);
@@ -526,6 +534,9 @@ BTEST(serialize, world_round_trip) {
 	links->total = 0;
 	load_world(world, &save);
 	free_save(&save);
+	// Nothing saved the transient component and no callback can bring it back
+	BTEST_EXPECT(!bent_has(world, target, cache));
+	build_caches(world);
 	BTEST_EXPECT_EQUAL("%d", num_link_serializations, 2);
 	BTEST_EXPECT_EQUAL("%d", num_cache_cleanups, 2);
 
@@ -553,7 +564,7 @@ BTEST(serialize, world_round_trip) {
 	BTEST_EXPECT(!bent_has(world, reused, marker));  // Never saved for that generation
 
 	// Systems saw each entity exactly once, with its complete component set,
-	// and the transient component was rebuilt by the callback
+	// and the transient component was rebuilt after the load
 	BTEST_EXPECT_EQUAL("%d", links->total, 42);
 	BTEST_EXPECT_EQUAL("%d", links->num_adds, 2);
 	BTEST_EXPECT_EQUAL("%d", builder->num_adds, 4);
@@ -613,6 +624,7 @@ BTEST(serialize, restore_rules) {
 	BTEST_EXPECT(bent_restore(world, extra, position) != NULL);
 
 	bent_end_load(world);
+	build_caches(world);
 	BTEST_EXPECT_EQUAL("%d", builder->num_adds, 2);
 	BTEST_EXPECT(bent_has(world, alive, cache));
 	BTEST_EXPECT(bent_has(world, extra, cache));

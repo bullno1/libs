@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 // Lets a test look at what happens past an assertion, as in a build without them
 bool bent_test_tolerate_asserts = false;
@@ -14,6 +15,16 @@ int bent_test_num_failed_asserts = 0;
 				assert(!#COND); \
 			} \
 		} \
+	} while (0)
+
+// The calls bent ignored, with the name of the last one
+int bent_test_num_ignored = 0;
+const char* bent_test_last_ignored = NULL;
+
+#define BENT_WARN(FMT, WHAT, ...) \
+	do { \
+		++bent_test_num_ignored; \
+		bent_test_last_ignored = (WHAT); \
 	} while (0)
 
 #include "shared.h"
