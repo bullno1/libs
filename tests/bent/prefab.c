@@ -72,9 +72,14 @@ BENT_DEFINE_SYS(peaceful_observer) = {
 
 typedef struct {
 	bent_t child;
+	bent_t wanted;
+	bool reserved;
+	// How many times pos_observer had been notified once the child was
+	// created
+	int num_adds_by_then;
 } spawner_t;
 
-// Spawns from inside a callback: the notifications must be queued
+// Spawns and tries to extend its entity from inside a callback
 static void
 spawner_add(void* userdata, bent_world_t* world, bent_t entity) {
 	spawner_t* sys = userdata;
@@ -82,6 +87,9 @@ spawner_add(void* userdata, bent_world_t* world, bent_t entity) {
 		BENT_COMP(pos, { .x = 1, .y = 1 }),
 		BENT_COMP(hp, { .hp = 2 })
 	));
+	sys->num_adds_by_then = ((observer_t*)bent_get_sys_data(world, pos_observer))->num_adds;
+	bent_add_from(world, entity, BENT_PREFAB(BENT_COMP(armored)));
+	sys->reserved = bent_reserve(world, sys->wanted);
 }
 
 BENT_DEFINE_SYS(spawner_sys) = {
@@ -186,20 +194,32 @@ BTEST(prefab, inside_a_callback) {
 	observer_t* by_pos_hp = bent_get_sys_data(world, pos_hp_observer);
 	spawner_t* spawner_data = bent_get_sys_data(world, spawner_sys);
 
+	spawner_data->wanted = (bent_t){ .index = 300, .gen = 3 };
+	int num_ignored = bent_test_num_ignored;
 	bent_t parent = bent_create_from(world, BENT_PREFAB(BENT_COMP(spawner)));
+
 	bent_t child = spawner_data->child;
 
 	BTEST_EXPECT(!bent_is_invalid(child));
 	BTEST_EXPECT(bent_is_active(world, child));
 	BTEST_EXPECT(child.index != parent.index);
 	BTEST_EXPECT_EQUAL("%d", 2, bent_get_hp(world, child)->hp);
+	BTEST_EXPECT(spawner_data->reserved);
+	BTEST_EXPECT(bent_is_active(world, spawner_data->wanted));
 
-	// Delivered once the outer callback returned, still as a whole
+	// Notified on the spot, as a whole
+	BTEST_EXPECT_EQUAL("%d", 1, spawner_data->num_adds_by_then);
 	BTEST_EXPECT_EQUAL("%d", 1, by_pos->num_adds);
 	BTEST_EXPECT(by_pos->saw_hp);
 	BTEST_EXPECT_EQUAL("%d", 2, by_pos->hp_seen);
 	BTEST_EXPECT_EQUAL("%d", 1, by_pos_hp->num_adds);
 	BTEST_EXPECT_EQUAL("%d", 1, count_query(world, bent_query(world, BENT_COMP_LIST(&pos), NULL)));
+
+	// The parent itself could not change: the systems were in the middle of
+	// being notified of it
+	BTEST_ASSERT_EQUAL("%d", 1, bent_test_num_ignored - num_ignored);
+	BTEST_EXPECT(strcmp(bent_test_last_ignored, "bent_add_from") == 0);
+	BTEST_EXPECT(!bent_has(world, parent, armored));
 }
 
 BTEST(prefab, prefab) {

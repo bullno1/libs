@@ -58,7 +58,7 @@
  * ## Messages
  *
  * A message is a plain struct sent to an entity.
- * It is delivered to every system that has a
+ * It is delivered immediately to every system that has a
  * @ref bent_sys_def_t::handlers "handler" for it and
  * @ref bent_match "matches" the entity.
  * The sender does not know who is interested.
@@ -67,10 +67,10 @@
  * @ref bent_send delivers it.
  * @ref bent_broadcast delivers a message that is about no entity in
  * particular to every system that handles it.
- * Delivery follows the same rule as the @ref bent_sys_def_t::add "add" and
- * @ref bent_sys_def_t::remove "remove" callbacks: immediate from ordinary
- * code, queued when sent from inside a callback until the outermost callback
- * returns.
+ *
+ * A system would only receive a message about an entity after its
+ * @ref bent_sys_def_t::add "add" callback and before its
+ * @ref bent_sys_def_t::remove "remove" callback fot the same entity.
  *
  * Example:
  * @snippet samples/bent.c BENT_MSG
@@ -102,6 +102,11 @@
 /*! Customizable log function */
 #ifndef BENT_LOG
 #define BENT_LOG(...)
+#endif
+
+/*! Customizable log function for a call that was ignored. Defaults to BENT_LOG */
+#ifndef BENT_WARN
+#define BENT_WARN BENT_LOG
 #endif
 
 /*! Customizable assert function */
@@ -280,9 +285,6 @@ typedef struct {
 typedef enum {
 	/**
 	 * Data is neither saved nor restored.
-	 *
-	 * Either a system's @ref bent_sys_def_t::add "add callback" re-creates
-	 * it on load, or it is simply lost.
 	 */
 	BENT_COMP_TRANSIENT = 1 << 0,
 } bent_comp_flags_t;
@@ -312,6 +314,9 @@ typedef struct {
 	 * * If `arg` is `NULL`, the component's data will be zero-ed.
 	 * * If `arg` is not `NULL`, `arg` will be `memcpy`-ed into the component.
 	 *
+	 * The entity this component is added to cannot be modified inside this
+	 * callback, see @ref bent_sys_def_t::add.
+	 *
 	 * @param world the world for this component
 	 * @param comp the component data
 	 * @param arg the argument passed to @ref bent_add
@@ -324,6 +329,9 @@ typedef struct {
 	 * If this is omitted, nothing will be done upon destruction.
 	 * Take note that the component's storage memory is owned by the library and
 	 * it can be recycled.
+	 *
+	 * The entity this component belongs to cannot be modified inside this
+	 * callback, see @ref bent_sys_def_t::add.
 	 */
 	void (*cleanup)(bent_world_t* world, void* comp);
 
@@ -489,6 +497,16 @@ typedef struct {
 	 * This will be called when an entity matches the criteria given in
 	 * @ref bent_sys_def_t::require and @ref bent_sys_def_t::exclude.
 	 *
+	 * The entity cannot be modified inside this callback.
+	 * @ref bent_add, @ref bent_add_from and @ref bent_remove all become no-op
+	 * and log a warning with @ref BENT_WARN.
+	 *
+	 * After a hot reload that changed the matching criteria, this is called for
+	 * every existing entity that now matches.
+	 * During this period, the entire world is frozen: @ref bent_create,
+	 * @ref bent_create_from and @ref bent_reserve all become no-op regardless
+	 * of which entity they target.
+	 *
 	 * @param userdata system's data
 	 * @param world the world this system belongs to
 	 * @param entity id of the matching entity
@@ -505,8 +523,11 @@ typedef struct {
 	 * @ref bent_sys_def_t::require and @ref bent_sys_def_t::exclude or when
 	 * a matching entity is destroyed.
 	 *
-	 * A removed component is still visible at this point: @ref bent_has reports
-	 * it and @ref bent_get returns its data.
+	 * A removed component is still visible at this point: @ref bent_has returns
+	 * true and @ref bent_get returns its data.
+	 *
+	 * The entity cannot be changed inside this callback, see
+	 * @ref bent_sys_def_t::add.
 	 *
 	 * @param userdata system's data
 	 * @param world the world this system belongs to
@@ -549,9 +570,11 @@ typedef struct {
 	/**
 	 * Optional null-terminated list of message handlers.
 	 *
-	 * A handler is called for a message sent to an entity this system
-	 * @ref bent_match "matches".
-	 * The same rules as @ref bent_sys_def_t::add apply to what it may do.
+	 * When a message is sent to an entity that this system @ref bent_match "matches",
+	 * the corresponding handler will be called.
+	 * This only happens if the system is aware of the entity:
+	 * after its @ref bent_sys_def_t::add starts and before its @ref bent_sys_def_t::remove
+	 * returns for the same entity.
 	 *
 	 * @see BENT_MSG_HANDLERS
 	 * @see bent_send
@@ -1057,7 +1080,8 @@ bent_memctx(bent_world_t* world);
  * Create a new empty entity
  *
  * @param world the world
- * @return a new entity handle
+ * @return a new entity handle, or an invalid one when the world is frozen,
+ *     see @ref bent_sys_def_t::add
  *
  * @see bent_t
  */
@@ -1069,8 +1093,14 @@ bent_create(bent_world_t* world);
  *
  * If this is called during an @ref bent_run "update", the destruction will be
  * deferred until the update has finished.
- * If this is called from a system callback, the destruction will be deferred
- * until that callback has finished.
+ *
+ * If this is called from an @ref bent_sys_def_t::add "add" or a
+ * @ref bent_sys_def_t::remove "remove" callback, the destruction will be
+ * deferred until every system has been notified of the change that led to the
+ * callback.
+ *
+ * From a @ref bent_sys_def_t::handlers "message handler", it depends on where
+ * @ref bent_send is called since messages are always delivered immediately.
  *
  * @param world the world
  * @param entity an entity handle
@@ -1098,13 +1128,14 @@ bent_is_active(bent_world_t* world, bent_t entity);
  * If the entity already has this component, this is noop.
  * The existing component data is returned.
  *
- * Adding back a component whose removal is yet to be notified is noop.
+ * While the entity is in the middle of another change, this would become
+ * noop, see @ref bent_sys_def_t::add.
  *
  * @param world the world
  * @param entity an entity handle
  * @param comp a component's registration handle
  * @param arg argument to pass to @ref bent_comp_def_t::init
- * @return component data
+ * @return component data, or `NULL` when nothing was added
  *
  * @remarks The returned pointer remains valid until the component is removed
  *     from the entity or the entity is destroyed.
@@ -1128,6 +1159,9 @@ bent_add(bent_world_t* world, bent_t entity, bent_comp_reg_t comp, void* arg);
  *
  * The entity keeps the component until every system has been notified about
  * the removal.
+ *
+ * While the entity is in the middle of another change, nothing is removed,
+ * see @ref bent_sys_def_t::add.
  *
  * @param world the world
  * @param entity an entity handle
@@ -1517,8 +1551,9 @@ bent_load_handles_end(bent_world_t* world);
  *
  * For loading a file that was saved without @ref bent_handles.
  * Does nothing if the handle is already alive.
- * Fails if the handle is null, if its slot is taken by another generation or
- * if memory could not be allocated.
+ * Fails if the handle is null, if its slot is taken by another generation,
+ * if memory could not be allocated or inside a hot reload,
+ * see @ref bent_sys_def_t::add.
  *
  * Without the saved handles, the generations of slots that were free at save
  * time are lost, so a stale handle stored in the file can come back to life
@@ -1548,8 +1583,8 @@ bent_begin_load(bent_world_t* world);
  *
  * Every entity is matched against every system as if it had just been
  * created with all of its components.
- * Callbacks invoked from here may add components to the entity being matched
- * but must not create entities.
+ * A callback invoked from here follows the usual rule, see
+ * @ref bent_sys_def_t::add.
  *
  * To abandon a failed load, call @ref bent_clear then this.
  *
@@ -1652,14 +1687,14 @@ bent_comp_save_mode(const bent_comp_def_t* def) {
 /**
  * Send a message to an entity.
  *
- * The message is delivered to every system that lists it in its
+ * The message is delivered immediately to every system that lists it in its
  * @ref bent_sys_def_t::handlers "handlers" and @ref bent_match "matches" the
  * entity, in system registration order.
- * A stale handle delivers to nobody.
+ * A stale handle drops the message.
  *
- * Matching is evaluated right before each handler runs, so a queued message
- * to an entity that no longer matches, or that was destroyed, is dropped.
- * Between @ref bent_begin_load and @ref bent_end_load nothing is delivered.
+ * The delivery only happens if the system is aware of the entity:
+ * after its @ref bent_sys_def_t::add starts and before its @ref bent_sys_def_t::remove
+ * returns for the same entity.
  *
  * The last argument is either a brace initializer or a value of the
  * message's type:
@@ -1681,18 +1716,15 @@ bent_comp_save_mode(const bent_comp_def_t* def) {
  * @hideinitializer
  */
 #define bent_send(WORLD, ENTITY, NAME, ...) \
-	bent__send((WORLD), (ENTITY), &NAME, (struct NAME[]){ [0] = __VA_ARGS__ }, sizeof(struct NAME))
+	bent__send((WORLD), (ENTITY), &NAME, (struct NAME[]){ [0] = __VA_ARGS__ })
 
 /**
  * Broadcast a message to every system.
  *
- * The message addresses no entity in particular: it is delivered to every
- * system that lists it in its @ref bent_sys_def_t::handlers "handlers", in
- * system registration order, whatever the system matches.
+ * The message addresses no entity in particular: it is delivered immediately to
+ * every system that lists it in its @ref bent_sys_def_t::handlers "handlers", in
+ * system registration order.
  * The handler receives an invalid entity handle.
- *
- * Timing is the same as @ref bent_send : immediate from ordinary code, queued
- * from inside a callback, dropped while loading.
  *
  * The last argument is either a brace initializer or a value of the
  * message's type:
@@ -1708,7 +1740,7 @@ bent_comp_save_mode(const bent_comp_def_t* def) {
  * @hideinitializer
  */
 #define bent_broadcast(WORLD, NAME, ...) \
-	bent__broadcast((WORLD), &NAME, (struct NAME[]){ [0] = __VA_ARGS__ }, sizeof(struct NAME))
+	bent__broadcast((WORLD), &NAME, (struct NAME[]){ [0] = __VA_ARGS__ })
 
 #ifndef BENT_DEFINE_COMPONENTS
 /**
@@ -1908,7 +1940,8 @@ bent_prefab_find(bent_prefab_t prefab, bent_comp_reg_t comp);
  *
  * @param world the world
  * @param prefab the prefab, see @ref BENT_PREFAB
- * @return a new entity handle
+ * @return a new entity handle, or an invalid one inside a hot reload led to,
+ *     see @ref bent_sys_def_t::add
  *
  * @see bent_create
  * @see bent_add_from
@@ -1923,6 +1956,8 @@ bent_create_from(bent_world_t* world, bent_prefab_t prefab);
  * see the entity with the whole list, not one intermediate state per
  * component.
  * Components the entity already has are left alone, the same as @ref bent_add.
+ * While the entity is in the middle of another change, nothing is added,
+ * see @ref bent_sys_def_t::add.
  *
  * @param world the world
  * @param entity an entity handle
@@ -2081,8 +2116,9 @@ bent_query_match(bent_world_t* world, bent_query_t query, bent_t entity);
  * @param query the query
  * @return the number of entities, 0 for the empty query
  *
- * @remarks From inside a callback, a change that is yet to be notified is not
- *     reflected in the list.
+ * @remarks From inside an @ref bent_sys_def_t::add "add" or a
+ *     @ref bent_sys_def_t::remove "remove" callback, a change that is yet to
+ *     be notified is not reflected in the list.
  *     An entity that has just stopped matching is still counted although an
  *     iteration skips it, so this is an upper bound on what
  *     @ref bent_query_begin would visit.
@@ -2251,21 +2287,10 @@ BENT_API bent_t
 bent__next_saved(bent_world_t* world, bent_index_t from);
 
 BENT_API void
-bent__send(
-	bent_world_t* world,
-	bent_t entity,
-	bent_msg_reg_t* msg,
-	const void* data,
-	size_t size
-);
+bent__send(bent_world_t* world, bent_t entity, bent_msg_reg_t* msg, const void* data);
 
 BENT_API void
-bent__broadcast(
-	bent_world_t* world,
-	bent_msg_reg_t* msg,
-	const void* data,
-	size_t size
-);
+bent__broadcast(bent_world_t* world, bent_msg_reg_t* msg, const void* data);
 
 // Access axis of BENT_POD_COMP_EX: which typed helpers the header defines
 #define BENT__COMP_ACCESS_RW(NAME, TYPE, ARG_TYPE) \
@@ -2329,15 +2354,6 @@ bent__libc_realloc(void* ptr, size_t size, void* ctx) {
 	}
 }
 
-#endif
-
-// Queued message payloads are aligned to this, same choice as barray
-#ifndef BENT__MSG_ALIGN_TYPE
-#	ifdef _MSC_VER
-#		define BENT__MSG_ALIGN_TYPE long double
-#	else
-#		define BENT__MSG_ALIGN_TYPE max_align_t
-#	endif
 #endif
 
 #define BARRAY_REALLOC BENT_REALLOC
@@ -2484,32 +2500,6 @@ bent_bitset_from_comp_list(bent_comp_reg_t** comp_list) {
 
 // }}}
 
-typedef enum {
-	// The entity appears with new_components, there is no old_components
-	BENT_NOTIFY_CREATED,
-	// The entity goes from old_components to new_components
-	BENT_NOTIFY_ADDED,
-	BENT_NOTIFY_REMOVED,
-	// The entity disappears with old_components, there is no new_components
-	BENT_NOTIFY_DESTROYED,
-	// msg goes to the handlers of the systems matching the entity
-	BENT_NOTIFY_MSG,
-	// msg goes to every handler, entity is not looked at
-	BENT_NOTIFY_BROADCAST,
-} bent_notification_type_t;
-
-typedef struct {
-	bent_notification_type_t type;
-	bent_t entity;
-	bent_bitset_t old_components;
-	bent_bitset_t new_components;
-	// What BENT_NOTIFY_REMOVED removes
-	bent_index_t comp_index;
-	bent_msg_reg_t* msg;
-	// Where the payload lives in msg_payloads
-	size_t msg_offset;
-} bent_notification_t;
-
 typedef struct {
 	bent_bitset_t require;
 	bent_bitset_t exclude;
@@ -2543,39 +2533,60 @@ typedef struct {
 	char* name;
 } bent_component_data_t;
 
+// A change of an entity that the systems are being notified of.
 typedef struct {
-	// What the entity has, as far as anyone can see.
+	// The system whose callback is running.
+	// Past the last one when no callback is running.
+	bent_index_t sys_index;
+	// NULL on the side where the entity does not exist (created or destroyed)
+	const bent_bitset_t* old_components;
+	const bent_bitset_t* new_components;
+} bent_entity_notification_t;
+
+typedef struct {
+	// What the entity has.
 	// A removed component stays, with its data, until the removal has been
 	// notified to every system.
-	bent_bitset_t visible_components;
-	// The same without the removed components that are yet to be notified.
-	// Notifications are built from this.
-	bent_bitset_t live_components;
+	// Outside a change, this is also what the systems are aware of.
+	bent_bitset_t components;
+	// Whether the systems are aware of the entity: they have been notified of
+	// its creation and not of its destruction
+	bool systems_aware;
 	bool destroy_later;
+	// The change of this entity that is in progress, NULL when there is none.
+	// The entity cannot change again until it is over, see bent_refuse_change.
+	const bent_entity_notification_t* ongoing_notification;
 } bent_entity_data_t;
+
+// A system with a new filter being matched against the existing entities.
+typedef struct {
+	const bent_system_data_t* sys;
+	// The filter it had
+	bent_system_data_t old_sys;
+	// The entities below this index have been rematched
+	bent_index_t next_index;
+	// The system is being notified: nothing can change until it is over, see
+	// bent_refuse_change
+	bool notifying;
+} bent_sys_rematch_t;
 
 struct bent_world_s {
 	void* memctx;
 	bool defer_destruction;
 	// Between bent_begin_load and bent_end_load: systems are not notified
 	bool loading;
-	// The queue is being drained: further notifications wait for their turn
-	// so that every callback sees a membership consistent with what it was notified
+	// Systems are being notified of a change: a destruction waits until they
+	// all have been, see bent_destroy
 	bool notifying;
 	bool draining_destroy_queue;
+	// The rematch in progress, on the stack of bent_sys_init
+	const bent_sys_rematch_t* ongoing_rematch;
 
 	barray(bent_system_data_t) systems;
 	// Interned by (require, exclude), never removed
 	barray(bent_query_data_t) queries;
 	// For the iterations that do not bring their own
 	bent_query_ctx_t* query_ctx;
-	barray(bent_notification_t) notify_queue;
-	// Payloads of the messages in notify_queue
-	barray(char) msg_payloads;
-	// The pair being drained is swapped with these so that callbacks can
-	// queue more without moving the payload being delivered
-	barray(bent_notification_t) spare_notify_queue;
-	barray(char) spare_msg_payloads;
 	// Which slots are alive, and their generations
 	bhandle_map_t handles;
 	// One per slot, segmented so that entity data pointers stay valid across
@@ -2762,9 +2773,15 @@ bent_sys_init(
 	BENT_LOG("Initializing %s", name);
 
 #ifndef BENT_NO_RELOAD
-	// Backup old filter to detect change
-	bent_bitset_t old_require = sys->require;
-	bent_bitset_t old_exclude = sys->exclude;
+	// Backup old filter to detect change.
+	// Until the loop below reaches an entity, this is also what the system
+	// knows it by, see bent_sys_is_aware.
+	bent_sys_rematch_t rematch = {
+		.sys = sys,
+		.old_sys = { .require = sys->require, .exclude = sys->exclude },
+	};
+	const bent_system_data_t* old_sys = &rematch.old_sys;
+	world->ongoing_rematch = &rematch;
 #endif
 
 	if (sys->name == NULL) {
@@ -2808,18 +2825,17 @@ bent_sys_init(
 #ifndef BENT_NO_RELOAD
 	// Update component inclusion based on new filter
 	// Also, allow newly created systems to immediately register existing entities
-	bent_system_data_t old_sys = {
-		.require = old_require,
-		.exclude = old_exclude,
-	};
 	bool outermost = bent_begin_notify(world);
+	rematch.notifying = true;
 	BHANDLE_FOREACH(handle, &world->handles) {
 		const bent_entity_data_t* entity = bseg_ref(world->entities, handle.index);
-		const bent_bitset_t* components = &entity->visible_components;
+		const bent_bitset_t* components = &entity->components;
 		bent_t entity_id = bent__from_bhandle(handle);
+		// Rematched from the moment its callback starts
+		rematch.next_index = handle.index + 1;
 
 		if (sys->initialized) {  // Existing system, do diff
-			if (bent_sys_match_impl(&old_sys, components)) {
+			if (bent_sys_match_impl(old_sys, components)) {
 				if (!bent_sys_match_impl(sys, components)) {
 					bent_sys_remove_entity(world, sys, entity_id);
 				}
@@ -2834,6 +2850,7 @@ bent_sys_init(
 			}
 		}
 	}
+	world->ongoing_rematch = NULL;
 	if (outermost) { bent_end_notify(world); }
 #endif
 
@@ -2852,6 +2869,9 @@ bent_sys_cleanup(bent_world_t* world, bent_system_data_t* sys) {
 	BENT_REALLOC(sys->name, 0, world->memctx);
 }
 
+static bent_entity_data_t*
+bent_entity_data(bent_world_t* world, bent_t entity_id);
+
 // A NULL side means the entity does not exist on that side, so a system that
 // matches an empty entity gets every new entity.
 // This is for completeness sake and also for consistent reload behavior.
@@ -2860,15 +2880,24 @@ bent_notify_systems(
 	bent_world_t* world,
 	bent_t entity,
 	const bent_bitset_t* old_components,
-	const bent_bitset_t* new_components
+	const bent_bitset_t* new_components,
+	bent_entity_notification_t* notification
 ) {
 	bent_update_queries(world, entity, old_components, new_components);
 
 	// While loading, systems are only notified about entities in bent_end_load
 	if (world->loading) { return; }
 
+	// The systems are not yet aware of the entity
+	bent_entity_data_t* entity_data = bent_entity_data(world, entity);
+	if (old_components != NULL && !entity_data->systems_aware) { return; }
+
+	notification->old_components = old_components;
+	notification->new_components = new_components;
 	bent_index_t num_systems = (bent_index_t)barray_len(world->systems);
 	for (bent_index_t i = 0; i < num_systems; ++i) {
+		notification->sys_index = i;
+
 		bent_system_data_t* sys = &world->systems[i];
 		bool was_matching = old_components != NULL && bent_sys_match_impl(sys, old_components);
 		bool is_matching = new_components != NULL && bent_sys_match_impl(sys, new_components);
@@ -2878,10 +2907,11 @@ bent_notify_systems(
 			bent_sys_add_entity(world, sys, entity);
 		}
 	}
-}
 
-static bent_entity_data_t*
-bent_entity_data(bent_world_t* world, bent_t entity_id);
+	// Every system has been notified
+	notification->sys_index = num_systems;
+	entity_data->systems_aware = new_components != NULL;
+}
 
 static void*
 bent_add_impl(
@@ -2892,8 +2922,69 @@ bent_add_impl(
 	void* arg
 );
 
-// Call every handler for `msg` whose system matches the entity.
-// Matching is checked right before each call since a handler can change it.
+// Whether a system is aware of an entity, going by what it knows the entity
+// to have
+static bool
+bent_sys_is_aware_by(
+	bent_world_t* world,
+	const bent_system_data_t* sys,
+	bent_t entity,
+	const bent_bitset_t* components
+) {
+	if (components == NULL) { return false; }
+
+	bool is_matching = bent_sys_match_impl(sys, components);
+
+	// A system whose filter changed with a reload
+	const bent_sys_rematch_t* rematch = world->ongoing_rematch;
+	if (rematch != NULL && rematch->sys == sys) {
+		// A new system was aware of none
+		bool was_matching = sys->initialized && bent_sys_match_impl(&rematch->old_sys, components);
+		// Yet to be rematched: by its old filter
+		if (entity.index >= rematch->next_index) { return was_matching; }
+		// Its callback for the entity is running: add has started or remove
+		// has not returned
+		if (entity.index + 1 == rematch->next_index) { return was_matching || is_matching; }
+	}
+
+	return is_matching;
+}
+
+// Whether a system is aware of a matching entity: add has started and remove
+// has not returned.
+static bool
+bent_sys_is_aware(
+	bent_world_t* world,
+	bent_index_t sys_index,
+	bent_t entity,
+	const bent_entity_data_t* entity_data
+) {
+	const bent_system_data_t* sys = &world->systems[sys_index];
+
+	// What the system knows about the entity, NULL when it is not aware of
+	// the entity
+	const bent_bitset_t* components = entity_data->systems_aware
+		? &entity_data->components
+		: NULL;
+	// While its callback for the entity is running, the other side of the
+	// change counts too: add has started or remove has not returned
+	const bent_bitset_t* also_components = NULL;
+	const bent_entity_notification_t* notification = entity_data->ongoing_notification;
+	if (notification != NULL) {
+		components = sys_index <= notification->sys_index
+			? notification->new_components
+			: notification->old_components;
+		if (sys_index == notification->sys_index) {
+			also_components = notification->old_components;
+		}
+	}
+
+	return bent_sys_is_aware_by(world, sys, entity, components)
+		|| bent_sys_is_aware_by(world, sys, entity, also_components);
+}
+
+// Call every handler for `msg` whose system is aware of the entity.
+// This is checked right before each call since a handler can change it.
 static void
 bent_deliver_msg(
 	bent_world_t* world,
@@ -2915,7 +3006,7 @@ bent_deliver_msg(
 			if (!broadcast) {
 				const bent_entity_data_t* entity_data = bent_entity_data(world, entity);
 				if (entity_data == NULL) { return; }
-				if (!bent_sys_match_impl(sys, &entity_data->visible_components)) { continue; }
+				if (!bent_sys_is_aware(world, i, entity, entity_data)) { continue; }
 			}
 
 			handler->fn(sys->userdata, world, entity, data);
@@ -2927,65 +3018,18 @@ bent_deliver_msg(
 static void
 bent_finish_removal(bent_world_t* world, bent_t entity_id, bent_index_t comp_index) {
 	bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
-	if (entity_data == NULL) { return; }
-
 	bent_component_data_t* comp_data = &world->components[comp_index];
 	if (comp_data->def->cleanup) {
 		comp_data->def->cleanup(world, bent_comp_instance(comp_data, entity_id.index));
 	}
-	bent_bitset_unset(&entity_data->visible_components, comp_index);
-}
-
-// `payloads` is the buffer the messages were copied into
-static void
-bent_dispatch_notification(
-	bent_world_t* world,
-	const bent_notification_t* notification,
-	const char* payloads
-) {
-	bent_t entity = notification->entity;
-	switch (notification->type) {
-		case BENT_NOTIFY_CREATED:
-			bent_notify_systems(world, entity, NULL, &notification->new_components);
-			break;
-		case BENT_NOTIFY_ADDED:
-			bent_notify_systems(
-				world, entity,
-				&notification->old_components, &notification->new_components
-			);
-			break;
-		case BENT_NOTIFY_REMOVED:
-			bent_notify_systems(
-				world, entity,
-				&notification->old_components, &notification->new_components
-			);
-			bent_finish_removal(world, entity, notification->comp_index);
-			break;
-		case BENT_NOTIFY_DESTROYED:
-			bent_notify_systems(world, entity, &notification->old_components, NULL);
-			break;
-		case BENT_NOTIFY_MSG:
-			bent_deliver_msg(
-				world, entity,
-				notification->msg, payloads + notification->msg_offset,
-				false
-			);
-			break;
-		case BENT_NOTIFY_BROADCAST:
-			bent_deliver_msg(
-				world, entity,
-				notification->msg, payloads + notification->msg_offset,
-				true
-			);
-			break;
-	}
+	bent_bitset_unset(&entity_data->components, comp_index);
 }
 
 static void
 bent_drain_destroy_queue(bent_world_t* world);
 
-// Returns whether this is the outermost notification.
-// Only that one drains the queue, see bent_notify.
+// From here until bent_end_notify, systems are being notified of a change.
+// Returns whether this is the outermost one, which is the one to end it.
 static bool
 bent_begin_notify(bent_world_t* world) {
 	if (world->notifying) { return false; }
@@ -2993,28 +3037,9 @@ bent_begin_notify(bent_world_t* world) {
 	return true;
 }
 
-// Deliver whatever was queued, then the entities the callbacks destroyed
+// Every system has been notified, now the entities the callbacks destroyed
 static void
 bent_end_notify(bent_world_t* world) {
-	// Callbacks may queue more while draining.
-	// Each round drains what the previous one queued, into the spare pair so
-	// that a payload being delivered is never moved by a reallocation.
-	while (barray_len(world->notify_queue) > 0) {
-		barray(bent_notification_t) queue = world->notify_queue;
-		barray(char) payloads = world->msg_payloads;
-		world->notify_queue = world->spare_notify_queue;
-		world->msg_payloads = world->spare_msg_payloads;
-
-		bent_index_t len = (bent_index_t)barray_len(queue);
-		for (bent_index_t i = 0; i < len; ++i) {
-			bent_dispatch_notification(world, &queue[i], payloads);
-		}
-
-		barray_clear(queue);
-		barray_clear(payloads);
-		world->spare_notify_queue = queue;
-		world->spare_msg_payloads = payloads;
-	}
 	world->notifying = false;
 
 	if (!world->defer_destruction) {
@@ -3022,87 +3047,84 @@ bent_end_notify(bent_world_t* world) {
 	}
 }
 
-// Every notification goes through the queue.
-// From ordinary code, it is delivered before this returns.
-// From a callback, it waits until the ones before it are delivered.
+// Check whether a change must be refused
+static bool
+bent_refuse_change(bent_world_t* world, const bent_entity_data_t* entity_data, const char* what) {
+	const char* during = NULL;
+	const char* sys_name = "";
+	const bent_sys_rematch_t* rematch = world->ongoing_rematch;
+	if (rematch != NULL && rematch->notifying) {
+		during = "an add or remove callback of ";
+		sys_name = rematch->sys->name;
+	} else if (entity_data != NULL && entity_data->ongoing_notification != NULL) {
+		bent_index_t sys_index = entity_data->ongoing_notification->sys_index;
+		if (sys_index < (bent_index_t)barray_len(world->systems)) {
+			during = "an add or remove callback of ";
+			sys_name = world->systems[sys_index].name;
+		} else {
+			during = "the init or the cleanup of a component of the same entity";
+		}
+	}
+	if (during == NULL) { return false; }
+
+	(void)what;
+	(void)sys_name;
+	BENT_WARN("%s is ignored inside %s%s", what, during, sys_name);
+	return true;
+}
+
+// From here on the entity cannot change again.
+// No system has been notified of the change yet.
 static void
-bent_notify(bent_world_t* world, bent_notification_t notification) {
-	barray_push(world->notify_queue, notification, world->memctx);
-	if (bent_begin_notify(world)) { bent_end_notify(world); }
+bent_begin_change(
+	bent_world_t* world,
+	bent_entity_data_t* entity_data,
+	bent_entity_notification_t* notification,
+	const bent_bitset_t* old_components
+) {
+	const bent_bitset_t* known_components = entity_data->systems_aware ? old_components : NULL;
+	*notification = (bent_entity_notification_t){
+		.sys_index = (bent_index_t)barray_len(world->systems),
+		.old_components = known_components,
+		.new_components = known_components,
+	};
+	entity_data->ongoing_notification = notification;
+}
+
+// The entity can change again.
+// `end_notify` is what bent_begin_notify returned, when it was called.
+static void
+bent_end_change(bent_world_t* world, bent_entity_data_t* entity_data, bool end_notify) {
+	entity_data->ongoing_notification = NULL;
+	if (end_notify) { bent_end_notify(world); }
 }
 
 // A new entity and its components are one step: it is either unknown to a
 // system or complete.
-// Whatever the callbacks add on top is notified after that.
 static void
 bent_notify_created(bent_world_t* world, bent_t entity, const bent_bitset_t* components) {
-	bent_notify(world, (bent_notification_t){
-		.type = BENT_NOTIFY_CREATED,
-		.entity = entity,
-		.new_components = *components,
-	});
+	bent_entity_data_t* entity_data = bent_entity_data(world, entity);
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, NULL);
+	bool outermost = bent_begin_notify(world);
+	bent_notify_systems(world, entity, NULL, components, &notification);
+	bent_end_change(world, entity_data, outermost);
 }
 
-static void
-bent_notify_added(
-	bent_world_t* world,
-	bent_t entity,
-	const bent_bitset_t* old_components,
-	const bent_bitset_t* new_components
-) {
-	bent_notify(world, (bent_notification_t){
-		.type = BENT_NOTIFY_ADDED,
-		.entity = entity,
-		.old_components = *old_components,
-		.new_components = *new_components,
-	});
-}
-
-static void
-bent_post_msg(
-	bent_world_t* world,
-	bent_notification_type_t type,
-	bent_t entity,
-	bent_msg_reg_t* msg,
-	const void* data,
-	size_t size
-) {
+void
+bent__send(bent_world_t* world, bent_t entity, bent_msg_reg_t* msg, const void* data) {
 	// No system has seen the entities yet
 	if (world->loading) { return; }
 
-	// Aligned so the handler can read it in place
-	size_t align = _Alignof(BENT__MSG_ALIGN_TYPE);
-	size_t offset = (barray_len(world->msg_payloads) + align - 1) / align * align;
-	barray_resize(world->msg_payloads, offset + size, world->memctx);
-	memcpy(world->msg_payloads + offset, data, size);
-
-	bent_notify(world, (bent_notification_t){
-		.type = type,
-		.entity = entity,
-		.msg = msg,
-		.msg_offset = offset,
-	});
+	bent_deliver_msg(world, entity, msg, data, false);
 }
 
 void
-bent__send(
-	bent_world_t* world,
-	bent_t entity,
-	bent_msg_reg_t* msg,
-	const void* data,
-	size_t size
-) {
-	bent_post_msg(world, BENT_NOTIFY_MSG, entity, msg, data, size);
-}
+bent__broadcast(bent_world_t* world, bent_msg_reg_t* msg, const void* data) {
+	// No system has seen the entities yet
+	if (world->loading) { return; }
 
-void
-bent__broadcast(
-	bent_world_t* world,
-	bent_msg_reg_t* msg,
-	const void* data,
-	size_t size
-) {
-	bent_post_msg(world, BENT_NOTIFY_BROADCAST, BENT_INVALID, msg, data, size);
+	bent_deliver_msg(world, BENT_INVALID, msg, data, true);
 }
 
 // }}}
@@ -3132,15 +3154,15 @@ bent_destroy_immediately(bent_world_t* world, bent_t entity_id) {
 	bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
 	if (entity_data == NULL) { return; }
 
-	const bent_bitset_t* components = &entity_data->visible_components;
+	const bent_bitset_t* components = &entity_data->components;
 
-	// Never from a callback, see bent_destroy, so this is delivered right away
+	// Never from a callback, see bent_destroy
 	BENT_ASSERT(!world->notifying);
-	bent_notify(world, (bent_notification_t){
-		.type = BENT_NOTIFY_DESTROYED,
-		.entity = entity_id,
-		.old_components = *components,
-	});
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, components);
+	bent_begin_notify(world);
+	bent_notify_systems(world, entity_id, components, NULL, &notification);
+	bent_end_notify(world);
 
 	bent_index_t num_components = world->num_components;
 	for (bent_index_t i = 0; i < num_components; ++i) {
@@ -3153,6 +3175,7 @@ bent_destroy_immediately(bent_world_t* world, bent_t entity_id) {
 			comp->def->cleanup(world, bent_comp_instance(comp, entity_id.index));
 		}
 	}
+	bent_end_change(world, entity_data, false);
 
 	bhandle_destroy(&world->handles, bent__to_bhandle(entity_id));
 }
@@ -3290,10 +3313,6 @@ bent_cleanup(bent_world_t** world_ptr) {
 	barray_free(world->systems, world->memctx);
 	barray_free(world->queries, world->memctx);
 	bent_destroy_query_ctx(world->query_ctx);
-	barray_free(world->notify_queue, world->memctx);
-	barray_free(world->msg_payloads, world->memctx);
-	barray_free(world->spare_notify_queue, world->memctx);
-	barray_free(world->spare_msg_payloads, world->memctx);
 	bseg_free(world->entities, world->memctx);
 	bhandle_free(&world->handles, world->memctx);
 	barray_free(world->destroy_queue, world->memctx);
@@ -3309,6 +3328,8 @@ bent_memctx(bent_world_t* world) {
 
 bent_t
 bent_create(bent_world_t* world) {
+	if (bent_refuse_change(world, NULL, "bent_create")) { return BENT_INVALID; }
+
 	bhandle_t handle = bhandle_new(&world->handles, world->memctx);
 	BENT_ASSERT(!bhandle_is_null(handle));
 	bent_reset_entity_data(world, handle.index);
@@ -3385,19 +3406,26 @@ bent_prefab_add_visitor(const bent_prefab_entry_t* entry, void* ctx) {
 
 bent_t
 bent_create_from(bent_world_t* world, bent_prefab_t prefab) {
+	if (bent_refuse_change(world, NULL, "bent_create_from")) { return BENT_INVALID; }
+
 	bhandle_t handle = bhandle_new(&world->handles, world->memctx);
 	BENT_ASSERT(!bhandle_is_null(handle));
 	bent_reset_entity_data(world, handle.index);
 
 	bent_t entity_id = bent__from_bhandle(handle);
 	bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
+
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, NULL);
 	bent_prefab_foreach(prefab, bent_prefab_add_visitor, &(bent_prefab_add_ctx_t){
 		.world = world,
 		.entity_id = entity_id,
 		.entity_data = entity_data,
 	});
+	bool outermost = bent_begin_notify(world);
+	bent_notify_systems(world, entity_id, NULL, &entity_data->components, &notification);
+	bent_end_change(world, entity_data, outermost);
 
-	bent_notify_created(world, entity_id, &entity_data->visible_components);
 	return entity_id;
 }
 
@@ -3450,10 +3478,7 @@ bent_add_impl(
 	bent_index_t comp_index = reg.id - 1;
 	bent_component_data_t* comp_data = &world->components[comp_index];
 
-	if (bent_bitset_check(&entity_data->visible_components, comp_index)) {
-		// Adding back a component whose removal is yet to be notified is not
-		// supported: it is still there and will be gone once notified.
-		BENT_ASSERT(bent_bitset_check(&entity_data->live_components, comp_index));
+	if (bent_bitset_check(&entity_data->components, comp_index)) {
 		// Already added, return existing data
 		return bent_comp_instance(comp_data, entity_id.index);
 	}
@@ -3471,8 +3496,7 @@ bent_add_impl(
 		}
 	}
 
-	bent_bitset_set(&entity_data->visible_components, comp_index);
-	bent_bitset_set(&entity_data->live_components, comp_index);
+	bent_bitset_set(&entity_data->components, comp_index);
 	return instance;
 }
 
@@ -3481,12 +3505,21 @@ bent_add(bent_world_t* world, bent_t entity_id, bent_comp_reg_t reg, void* arg) 
 	bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
 	if (entity_data == NULL) { return NULL; }
 
-	bent_bitset_t old_components = entity_data->live_components;
-	void* instance = bent_add_impl(world, entity_id, entity_data, reg, arg);
-	bent_bitset_t new_components = entity_data->live_components;
-	if (!bent_bitset_equal(&old_components, &new_components)) {
-		bent_notify_added(world, entity_id, &old_components, &new_components);
+	// Asking for a component that is there changes nothing
+	bent_index_t comp_index = reg.id - 1;
+	if (bent_bitset_check(&entity_data->components, comp_index)) {
+		return bent_comp_instance(&world->components[comp_index], entity_id.index);
 	}
+
+	if (bent_refuse_change(world, entity_data, "bent_add")) { return NULL; }
+
+	bent_bitset_t old_components = entity_data->components;
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, &old_components);
+	void* instance = bent_add_impl(world, entity_id, entity_data, reg, arg);
+	bool outermost = bent_begin_notify(world);
+	bent_notify_systems(world, entity_id, &old_components, &entity_data->components, &notification);
+	bent_end_change(world, entity_data, outermost);
 
 	return instance;
 }
@@ -3496,16 +3529,19 @@ bent_add_from(bent_world_t* world, bent_t entity_id, bent_prefab_t prefab) {
 	bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
 	if (entity_data == NULL) { return; }
 
-	bent_bitset_t old_components = entity_data->live_components;
+	if (bent_refuse_change(world, entity_data, "bent_add_from")) { return; }
+
+	bent_bitset_t old_components = entity_data->components;
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, &old_components);
 	bent_prefab_foreach(prefab, bent_prefab_add_visitor, &(bent_prefab_add_ctx_t){
 		.world = world,
 		.entity_id = entity_id,
 		.entity_data = entity_data,
 	});
-	bent_bitset_t new_components = entity_data->live_components;
-	if (!bent_bitset_equal(&old_components, &new_components)) {
-		bent_notify_added(world, entity_id, &old_components, &new_components);
-	}
+	bool outermost = bent_begin_notify(world);
+	bent_notify_systems(world, entity_id, &old_components, &entity_data->components, &notification);
+	bent_end_change(world, entity_data, outermost);
 }
 
 void
@@ -3514,19 +3550,19 @@ bent_remove(bent_world_t* world, bent_t entity_id, bent_comp_reg_t reg) {
 	if (entity_data == NULL) { return; }
 
 	bent_index_t comp_index = reg.id - 1;
-	// Also when it is already removed but yet to be notified
-	if (!bent_bitset_check(&entity_data->live_components, comp_index)) { return; }
+	if (!bent_bitset_check(&entity_data->components, comp_index)) { return; }
+	if (bent_refuse_change(world, entity_data, "bent_remove")) { return; }
 
-	// The rest happens once every system has been notified, see bent_finish_removal
-	bent_bitset_t old_components = entity_data->live_components;
-	bent_bitset_unset(&entity_data->live_components, comp_index);
-	bent_notify(world, (bent_notification_t){
-		.type = BENT_NOTIFY_REMOVED,
-		.entity = entity_id,
-		.old_components = old_components,
-		.new_components = entity_data->live_components,
-		.comp_index = comp_index,
-	});
+	// The component is still there for the callbacks and for its cleanup
+	bent_bitset_t new_components = entity_data->components;
+	bent_bitset_unset(&new_components, comp_index);
+
+	bent_entity_notification_t notification;
+	bent_begin_change(world, entity_data, &notification, &entity_data->components);
+	bool outermost = bent_begin_notify(world);
+	bent_notify_systems(world, entity_id, &entity_data->components, &new_components, &notification);
+	bent_finish_removal(world, entity_id, comp_index);
+	bent_end_change(world, entity_data, outermost);
 }
 
 void*
@@ -3535,7 +3571,7 @@ bent_get(bent_world_t* world, bent_t entity_id, bent_comp_reg_t reg) {
 	if (entity_data == NULL) { return NULL; }
 
 	bent_index_t comp_index = reg.id - 1;
-	if (!bent_bitset_check(&entity_data->visible_components, comp_index)) { return NULL; }
+	if (!bent_bitset_check(&entity_data->components, comp_index)) { return NULL; }
 
 	bent_component_data_t* comp_data = &world->components[comp_index];
 	return bent_comp_instance(comp_data, entity_id.index);
@@ -3547,7 +3583,7 @@ bent_has(bent_world_t* world, bent_t entity_id, bent_comp_reg_t reg) {
 	if (entity_data == NULL) { return false; }
 
 	bent_index_t comp_index = reg.id - 1;
-	return bent_bitset_check(&entity_data->visible_components, comp_index);
+	return bent_bitset_check(&entity_data->components, comp_index);
 }
 
 void*
@@ -3586,7 +3622,7 @@ bent_match(bent_world_t* world, bent_sys_reg_t reg, bent_t entity_id) {
 	if (entity_data == NULL) { return false; }
 
 	const bent_system_data_t* sys = &world->systems[reg.id - 1];
-	return bent_sys_match_impl(sys, &entity_data->visible_components);
+	return bent_sys_match_impl(sys, &entity_data->components);
 }
 
 // query {{{
@@ -3618,7 +3654,7 @@ bent_query_masks(bent_world_t* world, bent_bitset_t require, bent_bitset_t exclu
 		if (handle.index >= num_entities) { continue; }
 
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
-		if (bent_query_match_impl(query, &entity_data->visible_components)) {
+		if (bent_query_match_impl(query, &entity_data->components)) {
 			bent_query_insert(world, query, bent__from_bhandle(handle));
 		}
 	}
@@ -3642,7 +3678,7 @@ bent_query_match(bent_world_t* world, bent_query_t query, bent_t entity_id) {
 	const bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
 	if (entity_data == NULL) { return false; }
 
-	return bent_query_match_impl(&world->queries[query.id - 1], &entity_data->visible_components);
+	return bent_query_match_impl(&world->queries[query.id - 1], &entity_data->components);
 }
 
 bent_index_t
@@ -3822,6 +3858,7 @@ bool
 bent_reserve(bent_world_t* world, bent_t entity_id) {
 	bhandle_t handle = bent__to_bhandle(entity_id);
 	if (bhandle_is_valid(&world->handles, handle)) { return true; }
+	if (bent_refuse_change(world, NULL, "bent_reserve")) { return false; }
 	if (bhandle_reserve(&world->handles, handle, world->memctx) < 0) { return false; }
 
 	bent_reset_entity_data(world, handle.index);
@@ -3848,9 +3885,14 @@ bent_end_load(bent_world_t* world) {
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
 		bent_t entity_id = bent__from_bhandle(handle);
 
+		// A callback created this entity while an earlier iteration of this
+		// loop was notifying the systems of another: they are already aware
+		// of it
+		if (entity_data->systems_aware) { continue; }
+
 		// Replay creation with every loaded component as one step
 		BENT_ASSERT(!world->notifying);
-		bent_notify_created(world, entity_id, &entity_data->visible_components);
+		bent_notify_created(world, entity_id, &entity_data->components);
 	}
 }
 
@@ -3862,17 +3904,16 @@ bent_restore(bent_world_t* world, bent_t entity_id, bent_comp_reg_t reg) {
 	if (entity_data == NULL) { return NULL; }
 
 	bent_index_t comp_index = reg.id - 1;
-	if (bent_bitset_check(&entity_data->visible_components, comp_index)) { return NULL; }
+	if (bent_bitset_check(&entity_data->components, comp_index)) { return NULL; }
 
 	bent_component_data_t* comp_data = &world->components[comp_index];
 	void* instance = bent_comp_ensure_instance(comp_data, entity_id.index, world->memctx);
 	if (instance != NULL) {
 		memset(instance, 0, comp_data->def->size);
 	}
-	bent_bitset_t old_components = entity_data->visible_components;
-	bent_bitset_set(&entity_data->visible_components, comp_index);
-	bent_bitset_set(&entity_data->live_components, comp_index);
-	bent_update_queries(world, entity_id, &old_components, &entity_data->visible_components);
+	bent_bitset_t old_components = entity_data->components;
+	bent_bitset_set(&entity_data->components, comp_index);
+	bent_update_queries(world, entity_id, &old_components, &entity_data->components);
 
 	return instance;
 }
@@ -3883,7 +3924,7 @@ bent_count_with(bent_world_t* world, bent_comp_reg_t reg) {
 	bent_index_t count = 0;
 	BHANDLE_FOREACH(handle, &world->handles) {
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
-		if (bent_bitset_check(&entity_data->visible_components, comp_index)) { ++count; }
+		if (bent_bitset_check(&entity_data->components, comp_index)) { ++count; }
 	}
 	return count;
 }
@@ -3893,7 +3934,7 @@ bent_has_saved_comp(bent_world_t* world, bent_t entity_id) {
 	const bent_entity_data_t* entity_data = bent_entity_data(world, entity_id);
 	if (entity_data == NULL) { return false; }
 
-	return bent_bitset_any_match(&entity_data->visible_components, &world->saved_components);
+	return bent_bitset_any_match(&entity_data->components, &world->saved_components);
 }
 
 bent_index_t
@@ -3901,7 +3942,7 @@ bent_count_saved(bent_world_t* world) {
 	bent_index_t count = 0;
 	BHANDLE_FOREACH(handle, &world->handles) {
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
-		if (bent_bitset_any_match(&entity_data->visible_components, &world->saved_components)) { ++count; }
+		if (bent_bitset_any_match(&entity_data->components, &world->saved_components)) { ++count; }
 	}
 	return count;
 }
@@ -3950,7 +3991,7 @@ bent__next_with(bent_world_t* world, bent_comp_reg_t reg, bent_index_t from) {
 		handle = bhandle__next_live(&world->handles, handle.index + 1)
 	) {
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
-		if (bent_bitset_check(&entity_data->visible_components, comp_index)) {
+		if (bent_bitset_check(&entity_data->components, comp_index)) {
 			return bent__from_bhandle(handle);
 		}
 	}
@@ -3965,7 +4006,7 @@ bent__next_saved(bent_world_t* world, bent_index_t from) {
 		handle = bhandle__next_live(&world->handles, handle.index + 1)
 	) {
 		const bent_entity_data_t* entity_data = bseg_ref(world->entities, handle.index);
-		if (bent_bitset_any_match(&entity_data->visible_components, &world->saved_components)) {
+		if (bent_bitset_any_match(&entity_data->components, &world->saved_components)) {
 			return bent__from_bhandle(handle);
 		}
 	}
