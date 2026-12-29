@@ -116,7 +116,8 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Optional initialization callback for this component. </p>
-<p>If this is omitted, nothing will be done upon destruction. Take note that the component's storage memory is owned by the library and it can be recycled. </p>
+<p>If this is omitted, nothing will be done upon destruction. Take note that the component's storage memory is owned by the library and it can be recycled.</p>
+<p>The entity this component belongs to cannot be modified inside this callback, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>. </p>
 
 </div>
 </div>
@@ -155,6 +156,7 @@ Public Attributes</h2></td></tr>
 <li>If <span class="tt">arg</span> is <span class="tt">NULL</span>, the component's data will be zero-ed.</li>
 <li>If <span class="tt">arg</span> is not <span class="tt">NULL</span>, <span class="tt">arg</span> will be <span class="tt">memcpy</span>-ed into the component.</li>
 </ul>
+<p>The entity this component is added to cannot be modified inside this callback, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">world</td><td>the world for this component </td></tr>

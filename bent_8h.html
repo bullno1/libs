@@ -134,6 +134,8 @@ Macros</h2></td></tr>
 <tr class="memitem:a0ec1fc2642dedc334657a156fa59d8ad" id="r_a0ec1fc2642dedc334657a156fa59d8ad"><td class="memItemLeft" align="right" valign="top"><a id="a0ec1fc2642dedc334657a156fa59d8ad" name="a0ec1fc2642dedc334657a156fa59d8ad"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>BENT_LOG</b>(...)</td></tr>
 <tr class="memdesc:a0ec1fc2642dedc334657a156fa59d8ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">Customizable log function. <br /></td></tr>
+<tr class="memitem:ae28c66ea148d40b65069fdd1304876d4" id="r_ae28c66ea148d40b65069fdd1304876d4"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae28c66ea148d40b65069fdd1304876d4">BENT_WARN</a>&#160;&#160;&#160;<a class="el" href="#a0ec1fc2642dedc334657a156fa59d8ad">BENT_LOG</a></td></tr>
+<tr class="memdesc:ae28c66ea148d40b65069fdd1304876d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Customizable log function for a call that was ignored.  <br /></td></tr>
 <tr class="memitem:a1c46e30e0a708f19542a9f7b2d46b111" id="r_a1c46e30e0a708f19542a9f7b2d46b111"><td class="memItemLeft" align="right" valign="top"><a id="a1c46e30e0a708f19542a9f7b2d46b111" name="a1c46e30e0a708f19542a9f7b2d46b111"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>BENT_ASSERT</b>&#160;&#160;&#160;assert</td></tr>
 <tr class="memdesc:a1c46e30e0a708f19542a9f7b2d46b111"><td class="mdescLeft">&#160;</td><td class="mdescRight">Customizable assert function. <br /></td></tr>
@@ -421,8 +423,9 @@ Serialization</h2>
 <p>Each component type declares how it takes part through <a class="el" href="structbent__comp__def__t.html#a5ad1bb30b1ee1cc43d8538a43fc5234f">bent_comp_def_t::serialize</a> or <a class="el" href="#a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32">BENT_COMP_TRANSIENT</a>. A component with data that declares nothing is a mistake and <a class="el" href="#ae076ca8a499fac1ef4c669030d2e37e4">bent_unserializable_comp</a> reports it. A tag component is saved by presence alone.</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md23"></a>
 Messages</h2>
-<p>A message is a plain struct sent to an entity. It is delivered to every system that has a <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handler</a> for it and <a class="el" href="#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a> the entity. The sender does not know who is interested.</p>
-<p><a class="el" href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a> declares a message type, <a class="el" href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a> constructs one and <a class="el" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a> delivers it. <a class="el" href="#a4eec78820eca00aa18160f1cbf902325">bent_broadcast</a> delivers a message that is about no entity in particular to every system that handles it. Delivery follows the same rule as the <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> and <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">remove</a> callbacks: immediate from ordinary code, queued when sent from inside a callback until the outermost callback returns.</p>
+<p>A message is a plain struct sent to an entity. It is delivered immediately to every system that has a <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handler</a> for it and <a class="el" href="#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a> the entity. The sender does not know who is interested.</p>
+<p><a class="el" href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a> declares a message type, <a class="el" href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a> constructs one and <a class="el" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a> delivers it. <a class="el" href="#a4eec78820eca00aa18160f1cbf902325">bent_broadcast</a> delivers a message that is about no entity in particular to every system that handles it.</p>
+<p>A system would only receive a message about an entity after its <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> callback and before its <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">remove</a> callback fot the same entity.</p>
 <p>Example: </p><div class="fragment"><div class="line"><span class="comment">// A message is a plain struct.</span></div>
 <div class="line"><span class="comment">// This defines `struct damage_msg`, the typedef `damage_msg_t` and the</span></div>
 <div class="line"><span class="comment">// registration `damage_msg` whose address identifies the message type.</span></div>
@@ -471,8 +474,7 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Broadcast a message to every system. </p>
-<p>The message addresses no entity in particular: it is delivered to every system that lists it in its <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handlers</a>, in system registration order, whatever the system matches. The handler receives an invalid entity handle.</p>
-<p>Timing is the same as <a class="el" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a> : immediate from ordinary code, queued from inside a callback, dropped while loading.</p>
+<p>The message addresses no entity in particular: it is delivered immediately to every system that lists it in its <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handlers</a>, in system registration order. The handler receives an invalid entity handle.</p>
 <p>The last argument is either a brace initializer or a value of the message's type:</p>
 <div class="fragment"><div class="line">    <a class="code hl_define" href="#a4eec78820eca00aa18160f1cbf902325">bent_broadcast</a>(world, turn_msg, { .turn = 3 });</div>
 <div class="line">    assert(last_turn == 3);</div>
@@ -512,7 +514,7 @@ Messages</h2>
 <div class="fragment"><div class="line"><a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(transform, { .x = 10, .y = 11 })</div>
 <div class="line"><a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(health, initial_health)</div>
 <div class="line"><a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(player)</div>
-<div class="ttc" id="abent_8h_html_a2060a6c58db1a8632b5e26675c8676ad"><div class="ttname"><a href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a></div><div class="ttdeci">#define BENT_COMP(NAME,...)</div><div class="ttdoc">One entry of a BENT_PREFAB list.</div><div class="ttdef"><b>Definition</b> bent.h:1803</div></div>
+<div class="ttc" id="abent_8h_html_a2060a6c58db1a8632b5e26675c8676ad"><div class="ttname"><a href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a></div><div class="ttdeci">#define BENT_COMP(NAME,...)</div><div class="ttdoc">One entry of a BENT_PREFAB list.</div><div class="ttdef"><b>Definition</b> bent.h:1835</div></div>
 </div><!-- fragment --><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">NAME</td><td>name of the component type</td></tr>
@@ -542,7 +544,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">(<a class="code hl_struct" href="structbent__comp__reg__t.html">bent_comp_reg_t</a>*[]){ __VA_ARGS__, 0 }</div>
-<div class="ttc" id="astructbent__comp__reg__t_html"><div class="ttname"><a href="structbent__comp__reg__t.html">bent_comp_reg_t</a></div><div class="ttdoc">A handle to a component&#39;s registration.</div><div class="ttdef"><b>Definition</b> bent.h:358</div></div>
+<div class="ttc" id="astructbent__comp__reg__t_html"><div class="ttname"><a href="structbent__comp__reg__t.html">bent_comp_reg_t</a></div><div class="ttdoc">A handle to a component&#39;s registration.</div><div class="ttdef"><b>Definition</b> bent.h:366</div></div>
 </div><!-- fragment -->
 <p>Helper for a null-terminated component list. </p>
 <p>To be used inside a <a class="el" href="structbent__sys__def__t.html">bent_sys_def_t</a>. </p>
@@ -600,7 +602,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#ad36eb32c9391b20f6147be301f95dfc2">BENT_CUSTOM_COMP_EX</a>(NAME, TYPE, ARG_TYPE, RW, UNSERIALIZABLE)</div>
-<div class="ttc" id="abent_8h_html_ad36eb32c9391b20f6147be301f95dfc2"><div class="ttname"><a href="#ad36eb32c9391b20f6147be301f95dfc2">BENT_CUSTOM_COMP_EX</a></div><div class="ttdeci">#define BENT_CUSTOM_COMP_EX(NAME, TYPE, ARG_TYPE, ACCESS, SAVE)</div><div class="ttdoc">Dual use helper for a component with a custom initializer.</div><div class="ttdef"><b>Definition</b> bent.h:775</div></div>
+<div class="ttc" id="abent_8h_html_ad36eb32c9391b20f6147be301f95dfc2"><div class="ttname"><a href="#ad36eb32c9391b20f6147be301f95dfc2">BENT_CUSTOM_COMP_EX</a></div><div class="ttdeci">#define BENT_CUSTOM_COMP_EX(NAME, TYPE, ARG_TYPE, ACCESS, SAVE)</div><div class="ttdoc">Dual use helper for a component with a custom initializer.</div><div class="ttdef"><b>Definition</b> bent.h:798</div></div>
 </div><!-- fragment -->
 <p>Dual use helper for a mutable component with a custom initializer that made no save choice. </p>
 <p>Same as <span class="tt"><a class="el" href="#ad36eb32c9391b20f6147be301f95dfc2" title="Dual use helper for a component with a custom initializer.">BENT_CUSTOM_COMP_EX(NAME, TYPE, ARG_TYPE, RW, UNSERIALIZABLE)</a></span>.</p>
@@ -678,7 +680,7 @@ Messages</h2>
 <div class="line"> </div>
 <div class="line"><span class="comment">// Starts at 10 out of 10</span></div>
 <div class="line">bent_add_health(world, entity, &amp;(health_t){ .max = 10 });</div>
-<div class="ttc" id="abent_8h_html_acd71c48a0a919d65cbcc5d4c36753419"><div class="ttname"><a href="#acd71c48a0a919d65cbcc5d4c36753419">BENT_INITIALIZER</a></div><div class="ttdeci">#define BENT_INITIALIZER(NAME)</div><div class="ttdoc">Head of the initialization callback of a component declared with BENT_CUSTOM_COMP_EX.</div><div class="ttdef"><b>Definition</b> bent.h:1376</div></div>
+<div class="ttc" id="abent_8h_html_acd71c48a0a919d65cbcc5d4c36753419"><div class="ttname"><a href="#acd71c48a0a919d65cbcc5d4c36753419">BENT_INITIALIZER</a></div><div class="ttdeci">#define BENT_INITIALIZER(NAME)</div><div class="ttdoc">Head of the initialization callback of a component declared with BENT_CUSTOM_COMP_EX.</div><div class="ttdef"><b>Definition</b> bent.h:1410</div></div>
 </div><!-- fragment --><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">NAME</td><td>name of the component type </td></tr>
@@ -739,7 +741,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <span class="keyword">extern</span> <a class="code hl_struct" href="structbent__sys__reg__t.html">bent_sys_reg_t</a> NAME;</div>
-<div class="ttc" id="astructbent__sys__reg__t_html"><div class="ttname"><a href="structbent__sys__reg__t.html">bent_sys_reg_t</a></div><div class="ttdoc">A handle to a system&#39;s registration.</div><div class="ttdef"><b>Definition</b> bent.h:567</div></div>
+<div class="ttc" id="astructbent__sys__reg__t_html"><div class="ttname"><a href="structbent__sys__reg__t.html">bent_sys_reg_t</a></div><div class="ttdoc">A handle to a system&#39;s registration.</div><div class="ttdef"><b>Definition</b> bent.h:590</div></div>
 </div><!-- fragment -->
 <p>Forward-declare a system. </p>
 <p>This should be used in a header file. It will declare a variable of type <a class="el" href="structbent__sys__reg__t.html">bent_sys_reg_t</a>.</p>
@@ -809,7 +811,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#adb10c223b0d7ad47dc7831ae78f5e730">BENT_DEFINE_COMP_ADDER_EX</a>(NAME, TYPE, TYPE)</div>
-<div class="ttc" id="abent_8h_html_adb10c223b0d7ad47dc7831ae78f5e730"><div class="ttname"><a href="#adb10c223b0d7ad47dc7831ae78f5e730">BENT_DEFINE_COMP_ADDER_EX</a></div><div class="ttdeci">#define BENT_DEFINE_COMP_ADDER_EX(NAME, COMP_TYPE, ARG_TYPE)</div><div class="ttdoc">Define a type-safe helper function to add a component.</div><div class="ttdef"><b>Definition</b> bent.h:969</div></div>
+<div class="ttc" id="abent_8h_html_adb10c223b0d7ad47dc7831ae78f5e730"><div class="ttname"><a href="#adb10c223b0d7ad47dc7831ae78f5e730">BENT_DEFINE_COMP_ADDER_EX</a></div><div class="ttdeci">#define BENT_DEFINE_COMP_ADDER_EX(NAME, COMP_TYPE, ARG_TYPE)</div><div class="ttdoc">Define a type-safe helper function to add a component.</div><div class="ttdef"><b>Definition</b> bent.h:992</div></div>
 </div><!-- fragment -->
 <p>Define a type-safe helper function to add a component. </p>
 <dl class="params"><dt>Parameters</dt><dd>
@@ -849,9 +851,9 @@ Messages</h2>
 <div class="line">    <span class="keyword">static</span> <span class="keyword">inline</span> COMP_TYPE* bent_add_##NAME(<a class="code hl_typedef" href="#ad25dcf8369af5e341d68f2a85083f584">bent_world_t</a>* world, <a class="code hl_struct" href="structbent__t.html">bent_t</a> entity, ARG_TYPE* arg) { \</div>
 <div class="line">        <span class="keywordflow">return</span> <a class="code hl_function" href="#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a>(world, entity, NAME, arg); \</div>
 <div class="line">    }</div>
-<div class="ttc" id="abent_8h_html_ad25dcf8369af5e341d68f2a85083f584"><div class="ttname"><a href="#ad25dcf8369af5e341d68f2a85083f584">bent_world_t</a></div><div class="ttdeci">struct bent_world_s bent_world_t</div><div class="ttdoc">Handle to an entity world.</div><div class="ttdef"><b>Definition</b> bent.h:151</div></div>
+<div class="ttc" id="abent_8h_html_ad25dcf8369af5e341d68f2a85083f584"><div class="ttname"><a href="#ad25dcf8369af5e341d68f2a85083f584">bent_world_t</a></div><div class="ttdeci">struct bent_world_s bent_world_t</div><div class="ttdoc">Handle to an entity world.</div><div class="ttdef"><b>Definition</b> bent.h:156</div></div>
 <div class="ttc" id="abent_8h_html_ae75bedb5a72a29c14e2b3d5b054ce3c7"><div class="ttname"><a href="#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a></div><div class="ttdeci">void * bent_add(bent_world_t *world, bent_t entity, bent_comp_reg_t comp, void *arg)</div><div class="ttdoc">Add a component to an entity.</div></div>
-<div class="ttc" id="astructbent__t_html"><div class="ttname"><a href="structbent__t.html">bent_t</a></div><div class="ttdoc">Entity handle.</div><div class="ttdef"><b>Definition</b> bent.h:178</div></div>
+<div class="ttc" id="astructbent__t_html"><div class="ttname"><a href="structbent__t.html">bent_t</a></div><div class="ttdoc">Entity handle.</div><div class="ttdef"><b>Definition</b> bent.h:183</div></div>
 </div><!-- fragment -->
 <p>Define a type-safe helper function to add a component. </p>
 <p>This also defines <span class="tt">NAME_arg_t</span> as an alias of <span class="tt">ARG_TYPE</span> so that <a class="el" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a> can construct the argument without naming its type.</p>
@@ -885,7 +887,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#ac589e12019530c853077700008e258fd">BENT_DEFINE_COMP_CONST_ADDER_EX</a>(NAME, TYPE, TYPE)</div>
-<div class="ttc" id="abent_8h_html_ac589e12019530c853077700008e258fd"><div class="ttname"><a href="#ac589e12019530c853077700008e258fd">BENT_DEFINE_COMP_CONST_ADDER_EX</a></div><div class="ttdeci">#define BENT_DEFINE_COMP_CONST_ADDER_EX(NAME, COMP_TYPE, ARG_TYPE)</div><div class="ttdoc">Same as BENT_DEFINE_COMP_ADDER_EX but the helper returns a const pointer.</div><div class="ttdef"><b>Definition</b> bent.h:996</div></div>
+<div class="ttc" id="abent_8h_html_ac589e12019530c853077700008e258fd"><div class="ttname"><a href="#ac589e12019530c853077700008e258fd">BENT_DEFINE_COMP_CONST_ADDER_EX</a></div><div class="ttdeci">#define BENT_DEFINE_COMP_CONST_ADDER_EX(NAME, COMP_TYPE, ARG_TYPE)</div><div class="ttdoc">Same as BENT_DEFINE_COMP_ADDER_EX but the helper returns a const pointer.</div><div class="ttdef"><b>Definition</b> bent.h:1019</div></div>
 </div><!-- fragment -->
 <p>Same as <a class="el" href="#aaad7f5c492729aa092db284c06b76543">BENT_DEFINE_COMP_ADDER</a> but the helper returns a <span class="tt">const</span> pointer. </p>
 <dl class="params"><dt>Parameters</dt><dd>
@@ -1067,7 +1069,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#aa4bae8da5ba5cddef82a407950cff5be">BENT_DEFINE_COMP</a>(NAME) = { .size = <span class="keyword">sizeof</span>(TYPE) };</div>
-<div class="ttc" id="abent_8h_html_aa4bae8da5ba5cddef82a407950cff5be"><div class="ttname"><a href="#aa4bae8da5ba5cddef82a407950cff5be">BENT_DEFINE_COMP</a></div><div class="ttdeci">#define BENT_DEFINE_COMP(NAME)</div><div class="ttdoc">Define a component type.</div><div class="ttdef"><b>Definition</b> bent.h:604</div></div>
+<div class="ttc" id="abent_8h_html_aa4bae8da5ba5cddef82a407950cff5be"><div class="ttname"><a href="#aa4bae8da5ba5cddef82a407950cff5be">BENT_DEFINE_COMP</a></div><div class="ttdeci">#define BENT_DEFINE_COMP(NAME)</div><div class="ttdoc">Define a component type.</div><div class="ttdef"><b>Definition</b> bent.h:627</div></div>
 </div><!-- fragment -->
 <p>Define a component type, whose data is a POD (plain old data). </p>
 <p>Also define the add and get helpers.</p>
@@ -1223,7 +1225,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#aa4bae8da5ba5cddef82a407950cff5be">BENT_DEFINE_COMP</a>(NAME) = { .size = <span class="keyword">sizeof</span>(TYPE), .flags = <a class="code hl_enumvalue" href="#a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32">BENT_COMP_TRANSIENT</a> };</div>
-<div class="ttc" id="abent_8h_html_a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32"><div class="ttname"><a href="#a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32">BENT_COMP_TRANSIENT</a></div><div class="ttdeci">@ BENT_COMP_TRANSIENT</div><div class="ttdoc">Data is neither saved nor restored.</div><div class="ttdef"><b>Definition</b> bent.h:287</div></div>
+<div class="ttc" id="abent_8h_html_a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32"><div class="ttname"><a href="#a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32">BENT_COMP_TRANSIENT</a></div><div class="ttdeci">@ BENT_COMP_TRANSIENT</div><div class="ttdoc">Data is neither saved nor restored.</div><div class="ttdef"><b>Definition</b> bent.h:289</div></div>
 </div><!-- fragment -->
 <p>Define a transient component. </p>
 <p>This is similar to <a class="el" href="#aa0fbb0c469d4fe38d754d8ce99bef7dc">BENT_DEFINE_POD_COMP</a> but the component is never saved. </p>
@@ -1450,7 +1452,7 @@ Messages</h2>
 <div class="line">        !<a class="code hl_function" href="#a15f6eadedd8071b6174f6c4bc6e15eda">bent_is_invalid</a>(VAR); \</div>
 <div class="line">        VAR = bent__next_saved((WORLD), VAR.index + 1) \</div>
 <div class="line">    )</div>
-<div class="ttc" id="abent_8h_html_a15f6eadedd8071b6174f6c4bc6e15eda"><div class="ttname"><a href="#a15f6eadedd8071b6174f6c4bc6e15eda">bent_is_invalid</a></div><div class="ttdeci">static bool bent_is_invalid(bent_t entity)</div><div class="ttdoc">Check whether a handle is invalid.</div><div class="ttdef"><b>Definition</b> bent.h:1219</div></div>
+<div class="ttc" id="abent_8h_html_a15f6eadedd8071b6174f6c4bc6e15eda"><div class="ttname"><a href="#a15f6eadedd8071b6174f6c4bc6e15eda">bent_is_invalid</a></div><div class="ttdeci">static bool bent_is_invalid(bent_t entity)</div><div class="ttdoc">Check whether a handle is invalid.</div><div class="ttdef"><b>Definition</b> bent.h:1253</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -1562,7 +1564,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <span class="keywordtype">void</span> bent_init_##NAME(<a class="code hl_typedef" href="#ad25dcf8369af5e341d68f2a85083f584">bent_world_t</a>* world, <a class="code hl_define" href="#a7233da1b0bb495fdaa2dafcb6740ee15">BENT_COMP_TYPE</a>(NAME)* comp, <span class="keyword">const</span> NAME##_arg_t* arg)</div>
-<div class="ttc" id="abent_8h_html_a7233da1b0bb495fdaa2dafcb6740ee15"><div class="ttname"><a href="#a7233da1b0bb495fdaa2dafcb6740ee15">BENT_COMP_TYPE</a></div><div class="ttdeci">#define BENT_COMP_TYPE(NAME)</div><div class="ttdoc">The data type of a component declared with BENT_POD_COMP_EX.</div><div class="ttdef"><b>Definition</b> bent.h:1326</div></div>
+<div class="ttc" id="abent_8h_html_a7233da1b0bb495fdaa2dafcb6740ee15"><div class="ttname"><a href="#a7233da1b0bb495fdaa2dafcb6740ee15">BENT_COMP_TYPE</a></div><div class="ttdeci">#define BENT_COMP_TYPE(NAME)</div><div class="ttdoc">The data type of a component declared with BENT_POD_COMP_EX.</div><div class="ttdef"><b>Definition</b> bent.h:1360</div></div>
 </div><!-- fragment -->
 <p>Head of the initialization callback of a component declared with <a class="el" href="#ad36eb32c9391b20f6147be301f95dfc2">BENT_CUSTOM_COMP_EX</a>. </p>
 <p>It expands to <span class="tt">void bent_init_NAME(bent_world_t* world, TYPE* comp, const ARG_TYPE* arg)</span> where <span class="tt">TYPE</span> and <span class="tt">ARG_TYPE</span> are the types given to <a class="el" href="#ad36eb32c9391b20f6147be301f95dfc2">BENT_CUSTOM_COMP_EX</a>.</p>
@@ -1622,12 +1624,12 @@ Messages</h2>
 <b>Value:</b><div class="fragment"><div class="line">    <span class="keyword">typedef</span> <span class="keyword">struct </span>NAME NAME##_t; \</div>
 <div class="line">    <span class="keyword">extern</span> <a class="code hl_struct" href="structbent__msg__reg__t.html">bent_msg_reg_t</a> NAME; \</div>
 <div class="line">    <span class="keyword">struct </span>NAME</div>
-<div class="ttc" id="astructbent__msg__reg__t_html"><div class="ttname"><a href="structbent__msg__reg__t.html">bent_msg_reg_t</a></div><div class="ttdoc">Registration of a message type.</div><div class="ttdef"><b>Definition</b> bent.h:218</div></div>
+<div class="ttc" id="astructbent__msg__reg__t_html"><div class="ttname"><a href="structbent__msg__reg__t.html">bent_msg_reg_t</a></div><div class="ttdoc">Registration of a message type.</div><div class="ttdef"><b>Definition</b> bent.h:223</div></div>
 </div><!-- fragment -->
 <p>Dual use helper for a message type. </p>
 <p>This must be followed by a struct body and a semicolon:</p>
 <div class="fragment"><div class="line"><a class="code hl_define" href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a>(collision_msg) { <a class="code hl_struct" href="structbent__t.html">bent_t</a> a, b; <span class="keywordtype">float</span> depth; };</div>
-<div class="ttc" id="abent_8h_html_ab841f7db828a64a16aa7aed8a635b787"><div class="ttname"><a href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a></div><div class="ttdeci">#define BENT_MSG(NAME)</div><div class="ttdoc">Dual use helper for a message type.</div><div class="ttdef"><b>Definition</b> bent.h:1737</div></div>
+<div class="ttc" id="abent_8h_html_ab841f7db828a64a16aa7aed8a635b787"><div class="ttname"><a href="#ab841f7db828a64a16aa7aed8a635b787">BENT_MSG</a></div><div class="ttdeci">#define BENT_MSG(NAME)</div><div class="ttdoc">Dual use helper for a message type.</div><div class="ttdef"><b>Definition</b> bent.h:1769</div></div>
 </div><!-- fragment --><p>It defines <span class="tt">struct NAME</span>, the typedef <span class="tt">NAME_t</span> and declares the registration <span class="tt">NAME</span>, a <a class="el" href="structbent__msg__reg__t.html">bent_msg_reg_t</a> whose address identifies the message type.</p>
 <p>In a header file, it will forward-declare the registration.</p>
 <p>In a single source file, define <span class="tt">BENT_DEFINE_COMPONENTS</span> and include this header to implement the registration, the same way as <a class="el" href="#abdb5b3b4e979a5288abdb44e95235e10">BENT_POD_COMP</a>.</p>
@@ -1662,7 +1664,7 @@ Messages</h2>
 <p>Construct a message. </p>
 <p>Expands to a compound literal of the message's struct type, so it is followed by a brace initializer:</p>
 <div class="fragment"><div class="line">collision_msg_t msg = <a class="code hl_define" href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a>(collision_msg){ .a = a, .b = b };</div>
-<div class="ttc" id="abent_8h_html_aef71d1b268610c2fe0cf20ddf57b5eea"><div class="ttname"><a href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a></div><div class="ttdeci">#define bent_msg(NAME)</div><div class="ttdoc">Construct a message.</div><div class="ttdef"><b>Definition</b> bent.h:1650</div></div>
+<div class="ttc" id="abent_8h_html_aef71d1b268610c2fe0cf20ddf57b5eea"><div class="ttname"><a href="#aef71d1b268610c2fe0cf20ddf57b5eea">bent_msg</a></div><div class="ttdeci">#define bent_msg(NAME)</div><div class="ttdoc">Construct a message.</div><div class="ttdef"><b>Definition</b> bent.h:1685</div></div>
 </div><!-- fragment --><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">NAME</td><td>name of the message type</td></tr>
@@ -1688,7 +1690,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">(<a class="code hl_struct" href="structbent__msg__handler__t.html">bent_msg_handler_t</a>[]){ __VA_ARGS__, { 0 } }</div>
-<div class="ttc" id="astructbent__msg__handler__t_html"><div class="ttname"><a href="structbent__msg__handler__t.html">bent_msg_handler_t</a></div><div class="ttdoc">An entry in a system&#39;s message handler list.</div><div class="ttdef"><b>Definition</b> bent.h:247</div></div>
+<div class="ttc" id="astructbent__msg__handler__t_html"><div class="ttname"><a href="structbent__msg__handler__t.html">bent_msg_handler_t</a></div><div class="ttdoc">An entry in a system&#39;s message handler list.</div><div class="ttdef"><b>Definition</b> bent.h:252</div></div>
 </div><!-- fragment -->
 <p>Helper for a null-terminated message handler list. </p>
 <p>To be used inside a <a class="el" href="structbent__sys__def__t.html">bent_sys_def_t</a>. Each entry is a <span class="tt">{ &amp;message, handler }</span> pair, see <a class="el" href="structbent__msg__handler__t.html">bent_msg_handler_t</a>. </p>
@@ -1714,7 +1716,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line"><a class="code hl_define" href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a>(NAME, TYPE, RW, UNSERIALIZABLE)</div>
-<div class="ttc" id="abent_8h_html_a37cd158d8543a44d551ddc3bd5ad52fc"><div class="ttname"><a href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a></div><div class="ttdeci">#define BENT_POD_COMP_EX(NAME, TYPE, ACCESS, SAVE)</div><div class="ttdoc">Dual use helper for a POD component.</div><div class="ttdef"><b>Definition</b> bent.h:724</div></div>
+<div class="ttc" id="abent_8h_html_a37cd158d8543a44d551ddc3bd5ad52fc"><div class="ttname"><a href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a></div><div class="ttdeci">#define BENT_POD_COMP_EX(NAME, TYPE, ACCESS, SAVE)</div><div class="ttdoc">Dual use helper for a POD component.</div><div class="ttdef"><b>Definition</b> bent.h:747</div></div>
 </div><!-- fragment -->
 <p>Dual use helper for a mutable POD component that made no save choice. </p>
 <p>Same as <span class="tt"><a class="el" href="#a37cd158d8543a44d551ddc3bd5ad52fc" title="Dual use helper for a POD component.">BENT_POD_COMP_EX(NAME, TYPE, RW, UNSERIALIZABLE)</a></span>.</p>
@@ -1871,7 +1873,7 @@ Messages</h2>
 <div class="line">    <a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(player)</div>
 <div class="line">));</div>
 <div class="ttc" id="abent_8h_html_a6e8e8671ad41b1472f53bfff8cffaf07"><div class="ttname"><a href="#a6e8e8671ad41b1472f53bfff8cffaf07">bent_create_from</a></div><div class="ttdeci">bent_t bent_create_from(bent_world_t *world, bent_prefab_t prefab)</div><div class="ttdoc">Create an entity from a prefab.</div></div>
-<div class="ttc" id="abent_8h_html_aa67229382b5477f43c55c18c3e545687"><div class="ttname"><a href="#aa67229382b5477f43c55c18c3e545687">BENT_PREFAB</a></div><div class="ttdeci">#define BENT_PREFAB(...)</div><div class="ttdoc">A prefab: a null-terminated list of BENT_COMP entries.</div><div class="ttdef"><b>Definition</b> bent.h:1825</div></div>
+<div class="ttc" id="abent_8h_html_aa67229382b5477f43c55c18c3e545687"><div class="ttname"><a href="#aa67229382b5477f43c55c18c3e545687">BENT_PREFAB</a></div><div class="ttdeci">#define BENT_PREFAB(...)</div><div class="ttdoc">A prefab: a null-terminated list of BENT_COMP entries.</div><div class="ttdef"><b>Definition</b> bent.h:1857</div></div>
 </div><!-- fragment --><dl class="section see"><dt>See also</dt><dd><a class="el" href="#a6e8e8671ad41b1472f53bfff8cffaf07" title="Create an entity from a prefab.">bent_create_from</a> </dd>
 <dd>
 <a class="el" href="#a8c55deceacc58c2a2a6148574a2fcb08" title="Add the components of a prefab to an existing entity.">bent_add_from</a> </dd></dl>
@@ -1904,8 +1906,8 @@ Messages</h2>
 <div class="line">    <a class="code hl_define" href="#a675e11906302028e0663a77f7feb41a0">BENT_PREFAB_BASE</a>(monster),</div>
 <div class="line">    <a class="code hl_define" href="#a2060a6c58db1a8632b5e26675c8676ad">BENT_COMP</a>(bow)                   <span class="comment">// A default, unless the base has one</span></div>
 <div class="line">);</div>
-<div class="ttc" id="abent_8h_html_a3cbfd862128c0cf2392415619764f0d1"><div class="ttname"><a href="#a3cbfd862128c0cf2392415619764f0d1">bent_prefab_t</a></div><div class="ttdeci">const bent_prefab_entry_t * bent_prefab_t</div><div class="ttdoc">A prefab: a null-terminated list of bent_prefab_entry_t.</div><div class="ttdef"><b>Definition</b> bent.h:1779</div></div>
-<div class="ttc" id="abent_8h_html_a675e11906302028e0663a77f7feb41a0"><div class="ttname"><a href="#a675e11906302028e0663a77f7feb41a0">BENT_PREFAB_BASE</a></div><div class="ttdeci">#define BENT_PREFAB_BASE(PREFAB)</div><div class="ttdoc">Include another prefab at this point of a BENT_PREFAB list.</div><div class="ttdef"><b>Definition</b> bent.h:1862</div></div>
+<div class="ttc" id="abent_8h_html_a3cbfd862128c0cf2392415619764f0d1"><div class="ttname"><a href="#a3cbfd862128c0cf2392415619764f0d1">bent_prefab_t</a></div><div class="ttdeci">const bent_prefab_entry_t * bent_prefab_t</div><div class="ttdoc">A prefab: a null-terminated list of bent_prefab_entry_t.</div><div class="ttdef"><b>Definition</b> bent.h:1811</div></div>
+<div class="ttc" id="abent_8h_html_a675e11906302028e0663a77f7feb41a0"><div class="ttname"><a href="#a675e11906302028e0663a77f7feb41a0">BENT_PREFAB_BASE</a></div><div class="ttdeci">#define BENT_PREFAB_BASE(PREFAB)</div><div class="ttdoc">Include another prefab at this point of a BENT_PREFAB list.</div><div class="ttdef"><b>Definition</b> bent.h:1894</div></div>
 </div><!-- fragment --><p>The base is stored by address and read when the list is applied, not when it is built, so a prefab kept at file scope can include another one, and a function can include a prefab it was given. A base entry has a <span class="tt">NULL</span> component like the terminator: read a prefab that may contain one through <a class="el" href="#ac68f6eae14eb0ca2bd84eda045e8f23b">bent_prefab_foreach</a>, never by walking it to the first <span class="tt">NULL</span> component.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -1964,8 +1966,8 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Send a message to an entity. </p>
-<p>The message is delivered to every system that lists it in its <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handlers</a> and <a class="el" href="#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a> the entity, in system registration order. A stale handle delivers to nobody.</p>
-<p>Matching is evaluated right before each handler runs, so a queued message to an entity that no longer matches, or that was destroyed, is dropped. Between <a class="el" href="#a7ed00ee9e6fdcb84e4786a694c42140b">bent_begin_load</a> and <a class="el" href="#a6b68b55a84f7c350b6e88e3576a52d00">bent_end_load</a> nothing is delivered.</p>
+<p>The message is delivered immediately to every system that lists it in its <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">handlers</a> and <a class="el" href="#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a> the entity, in system registration order. A stale handle drops the message.</p>
+<p>The delivery only happens if the system is aware of the entity: after its <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a> starts and before its <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">bent_sys_def_t::remove</a> returns for the same entity.</p>
 <p>The last argument is either a brace initializer or a value of the message's type:</p>
 <div class="fragment"><div class="line">    <a class="code hl_define" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a>(world, ent, damage_msg, { .source = ent, .amount = 10 });</div>
 <div class="line">    assert(bent_get_health(world, ent)-&gt;hp == 989);</div>
@@ -2023,7 +2025,7 @@ Messages</h2>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <span class="keywordtype">bool</span> bent_serialize_##NAME(<a class="code hl_typedef" href="#ad4854a10e0593e302021a4e399d96e4b">bent_serialize_ctx_t</a>* ctx, <a class="code hl_define" href="#a7233da1b0bb495fdaa2dafcb6740ee15">BENT_COMP_TYPE</a>(NAME)* comp)</div>
-<div class="ttc" id="abent_8h_html_ad4854a10e0593e302021a4e399d96e4b"><div class="ttname"><a href="#ad4854a10e0593e302021a4e399d96e4b">bent_serialize_ctx_t</a></div><div class="ttdeci">BENT_SERIALIZE_CTX bent_serialize_ctx_t</div><div class="ttdoc">Serialization context, see BENT_SERIALIZE_CTX.</div><div class="ttdef"><b>Definition</b> bent.h:192</div></div>
+<div class="ttc" id="abent_8h_html_ad4854a10e0593e302021a4e399d96e4b"><div class="ttname"><a href="#ad4854a10e0593e302021a4e399d96e4b">bent_serialize_ctx_t</a></div><div class="ttdeci">BENT_SERIALIZE_CTX bent_serialize_ctx_t</div><div class="ttdoc">Serialization context, see BENT_SERIALIZE_CTX.</div><div class="ttdef"><b>Definition</b> bent.h:197</div></div>
 </div><!-- fragment -->
 <p>Head of the serialization callback of a component declared with <a class="el" href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a>. </p>
 <p>It expands to <span class="tt">bool bent_serialize_NAME(bent_serialize_ctx_t* ctx, TYPE* comp)</span> where <span class="tt">TYPE</span> is the type given to <a class="el" href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a>.</p>
@@ -2070,7 +2072,7 @@ Messages</h2>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    <a class="code hl_define" href="#a714cff0c85030e912233e983634a1106">BENT_DECLARE_COMP</a>(NAME) \</div>
 <div class="line">    BENT_DEFINE_TAG_COMP_ADDER(NAME)</div>
-<div class="ttc" id="abent_8h_html_a714cff0c85030e912233e983634a1106"><div class="ttname"><a href="#a714cff0c85030e912233e983634a1106">BENT_DECLARE_COMP</a></div><div class="ttdeci">#define BENT_DECLARE_COMP(NAME)</div><div class="ttdoc">Forward-declare a component type.</div><div class="ttdef"><b>Definition</b> bent.h:588</div></div>
+<div class="ttc" id="abent_8h_html_a714cff0c85030e912233e983634a1106"><div class="ttname"><a href="#a714cff0c85030e912233e983634a1106">BENT_DECLARE_COMP</a></div><div class="ttdeci">#define BENT_DECLARE_COMP(NAME)</div><div class="ttdoc">Forward-declare a component type.</div><div class="ttdef"><b>Definition</b> bent.h:611</div></div>
 </div><!-- fragment -->
 <p>Dual use helper for tag component. </p>
 <p>In a header file, it will forward-declare the component and define inline helpers.</p>
@@ -2128,6 +2130,23 @@ Messages</h2>
 <b>Value:</b><div class="fragment"><div class="line"><a class="code hl_define" href="#a37cd158d8543a44d551ddc3bd5ad52fc">BENT_POD_COMP_EX</a>(NAME, TYPE, RW, TRANSIENT)</div>
 </div><!-- fragment -->
 <p>Same as <span class="tt"><a class="el" href="#a37cd158d8543a44d551ddc3bd5ad52fc" title="Dual use helper for a POD component.">BENT_POD_COMP_EX(NAME, TYPE, RW, TRANSIENT)</a></span>. </p>
+
+</div>
+</div>
+<a id="ae28c66ea148d40b65069fdd1304876d4" name="ae28c66ea148d40b65069fdd1304876d4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae28c66ea148d40b65069fdd1304876d4">&#9670;&#160;</a></span>BENT_WARN</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define BENT_WARN&#160;&#160;&#160;<a class="el" href="#a0ec1fc2642dedc334657a156fa59d8ad">BENT_LOG</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Customizable log function for a call that was ignored. </p>
+<p>Defaults to BENT_LOG </p>
 
 </div>
 </div>
@@ -2266,7 +2285,6 @@ Messages</h2>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="structbent__comp__def__t.html#ad73b794e83ae9364e22f0fcccb2e1cfb" title="Component behaviour flags.">bent_comp_def_t::flags</a> </dd></dl>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32" name="a7495915a9f2a653cf841ce475d7e5c2aa7ae8f6feb283e357a72f30b03a074f32"></a>BENT_COMP_TRANSIENT&#160;</td><td class="fielddoc"><p>Data is neither saved nor restored. </p>
-<p>Either a system's <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add callback</a> re-creates it on load, or it is simply lost. </p>
 </td></tr>
 </table>
 
@@ -2356,7 +2374,7 @@ Messages</h2>
 
 <p>Add a component to an entity. </p>
 <p>If the entity already has this component, this is noop. The existing component data is returned.</p>
-<p>Adding back a component whose removal is yet to be notified is noop.</p>
+<p>While the entity is in the middle of another change, this would become noop, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">world</td><td>the world </td></tr>
@@ -2366,7 +2384,7 @@ Messages</h2>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>component data</dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>component data, or <span class="tt">NULL</span> when nothing was added</dd></dl>
 <dl class="section remark"><dt>Remarks</dt><dd>The returned pointer remains valid until the component is removed from the entity or the entity is destroyed. Component storage is never relocated.</dd></dl>
 <p>Example:</p>
 <div class="fragment"><div class="line">    <a class="code hl_function" href="#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a>(world, ent, transform, &amp;(transform_t){</div>
@@ -2406,7 +2424,7 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Add the components of a prefab to an existing entity. </p>
-<p>Every component is added before systems are notified, so their callbacks see the entity with the whole list, not one intermediate state per component. Components the entity already has are left alone, the same as <a class="el" href="#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a>.</p>
+<p>Every component is added before systems are notified, so their callbacks see the entity with the whole list, not one intermediate state per component. Components the entity already has are left alone, the same as <a class="el" href="#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a>. While the entity is in the middle of another change, nothing is added, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">world</td><td>the world </td></tr>
@@ -2550,7 +2568,7 @@ Messages</h2>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>a new entity handle</dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>a new entity handle, or an invalid one when the world is frozen, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a></dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="structbent__t.html" title="Entity handle.">bent_t</a> </dd></dl>
 
 </div>
@@ -2606,7 +2624,7 @@ Messages</h2>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>a new entity handle</dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>a new entity handle, or an invalid one inside a hot reload led to, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a></dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a0d7c5d18710ebcb3bbd14214ad374a7c" title="Create a new empty entity.">bent_create</a> </dd>
 <dd>
 <a class="el" href="#a8c55deceacc58c2a2a6148574a2fcb08" title="Add the components of a prefab to an existing entity.">bent_add_from</a> </dd></dl>
@@ -2661,7 +2679,9 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Destroy an existing entity. </p>
-<p>If this is called during an <a class="el" href="#a6c47f4d0f18919c36f60e5b300787d20">update</a>, the destruction will be deferred until the update has finished. If this is called from a system callback, the destruction will be deferred until that callback has finished.</p>
+<p>If this is called during an <a class="el" href="#a6c47f4d0f18919c36f60e5b300787d20">update</a>, the destruction will be deferred until the update has finished.</p>
+<p>If this is called from an <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> or a <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">remove</a> callback, the destruction will be deferred until every system has been notified of the change that led to the callback.</p>
+<p>From a <a class="el" href="structbent__sys__def__t.html#ae6835226d1eebedcd76bc0ae551fa9e9">message handler</a>, it depends on where <a class="el" href="#a50fa5fd16ac57909d2002e9d044234da">bent_send</a> is called since messages are always delivered immediately.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">world</td><td>the world </td></tr>
@@ -2715,7 +2735,7 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Finish loading a world. </p>
-<p>Every entity is matched against every system as if it had just been created with all of its components. Callbacks invoked from here may add components to the entity being matched but must not create entities.</p>
+<p>Every entity is matched against every system as if it had just been created with all of its components. A callback invoked from here follows the usual rule, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <p>To abandon a failed load, call <a class="el" href="#adc5fe11803f4040b9ab2d08b1c5f2d8b">bent_clear</a> then this.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -3320,7 +3340,7 @@ Messages</h2>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>the number of entities, 0 for the empty query</dd></dl>
-<dl class="section remark"><dt>Remarks</dt><dd>From inside a callback, a change that is yet to be notified is not reflected in the list. An entity that has just stopped matching is still counted although an iteration skips it, so this is an upper bound on what <a class="el" href="#add9e76870daecbd9013c0fed23f3ce68">bent_query_begin</a> would visit. From ordinary code, it is exact. </dd></dl>
+<dl class="section remark"><dt>Remarks</dt><dd>From inside an <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">add</a> or a <a class="el" href="structbent__sys__def__t.html#a96a383366189e847ef618ce31b31ee03">remove</a> callback, a change that is yet to be notified is not reflected in the list. An entity that has just stopped matching is still counted although an iteration skips it, so this is an upper bound on what <a class="el" href="#add9e76870daecbd9013c0fed23f3ce68">bent_query_begin</a> would visit. From ordinary code, it is exact. </dd></dl>
 
 </div>
 </div>
@@ -3541,6 +3561,7 @@ Messages</h2>
 <p>Remove a component from an entity. </p>
 <p>If the entity does not have this component, this is noop.</p>
 <p>The entity keeps the component until every system has been notified about the removal.</p>
+<p>While the entity is in the middle of another change, nothing is removed, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">world</td><td>the world </td></tr>
@@ -3577,7 +3598,7 @@ Messages</h2>
 </div><div class="memdoc">
 
 <p>Make a specific handle alive, as an empty entity. </p>
-<p>For loading a file that was saved without <a class="el" href="#aa5bbe75335768666f62312d1bb2609fb">bent_handles</a>. Does nothing if the handle is already alive. Fails if the handle is null, if its slot is taken by another generation or if memory could not be allocated.</p>
+<p>For loading a file that was saved without <a class="el" href="#aa5bbe75335768666f62312d1bb2609fb">bent_handles</a>. Does nothing if the handle is already alive. Fails if the handle is null, if its slot is taken by another generation, if memory could not be allocated or inside a hot reload, see <a class="el" href="structbent__sys__def__t.html#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <p>Without the saved handles, the generations of slots that were free at save time are lost, so a stale handle stored in the file can come back to life once its slot is reused.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">

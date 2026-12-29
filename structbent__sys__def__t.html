@@ -131,6 +131,8 @@ Public Attributes</h2></td></tr>
 
 <p>Optional addition callback. </p>
 <p>This will be called when an entity matches the criteria given in <a class="el" href="#ac7cdf1c432817c50caf5f16af20bcbc0">bent_sys_def_t::require</a> and <a class="el" href="#a8ac4995a75939ff1de8d93d2f16bab87">bent_sys_def_t::exclude</a>.</p>
+<p>The entity cannot be modified inside this callback. <a class="el" href="bent_8h.html#ae75bedb5a72a29c14e2b3d5b054ce3c7">bent_add</a>, <a class="el" href="bent_8h.html#a8c55deceacc58c2a2a6148574a2fcb08">bent_add_from</a> and <a class="el" href="bent_8h.html#ad5deefd26f7342b9bd5252a43c0d283f">bent_remove</a> all become no-op and log a warning with <a class="el" href="bent_8h.html#ae28c66ea148d40b65069fdd1304876d4">BENT_WARN</a>.</p>
+<p>After a hot reload that changed the matching criteria, this is called for every existing entity that now matches. During this period, the entire world is frozen: <a class="el" href="bent_8h.html#a0d7c5d18710ebcb3bbd14214ad374a7c">bent_create</a>, <a class="el" href="bent_8h.html#a6e8e8671ad41b1472f53bfff8cffaf07">bent_create_from</a> and <a class="el" href="bent_8h.html#aebfff15590dbfd111eee737cd7c9699f">bent_reserve</a> all become no-op regardless of which entity they target.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">userdata</td><td>system's data </td></tr>
@@ -219,7 +221,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Optional null-terminated list of message handlers. </p>
-<p>A handler is called for a message sent to an entity this system <a class="el" href="bent_8h.html#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a>. The same rules as <a class="el" href="#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a> apply to what it may do.</p>
+<p>When a message is sent to an entity that this system <a class="el" href="bent_8h.html#ab3ddf58289789dd8b1127a0a7f188d0b">matches</a>, the corresponding handler will be called. This only happens if the system is aware of the entity: after its <a class="el" href="#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a> starts and before its <a class="el" href="#a96a383366189e847ef618ce31b31ee03">bent_sys_def_t::remove</a> returns for the same entity.</p>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="bent_8h.html#ace6229b585dd520b4a0dc86f68cdd2f1" title="Helper for a null-terminated message handler list.">BENT_MSG_HANDLERS</a> </dd>
 <dd>
 <a class="el" href="bent_8h.html#a50fa5fd16ac57909d2002e9d044234da" title="Send a message to an entity.">bent_send</a> </dd></dl>
@@ -290,7 +292,8 @@ Public Attributes</h2></td></tr>
 
 <p>Optional removal callback. </p>
 <p>This will be called when an entity no longer matches the criteria given in <a class="el" href="#ac7cdf1c432817c50caf5f16af20bcbc0">bent_sys_def_t::require</a> and <a class="el" href="#a8ac4995a75939ff1de8d93d2f16bab87">bent_sys_def_t::exclude</a> or when a matching entity is destroyed.</p>
-<p>A removed component is still visible at this point: <a class="el" href="bent_8h.html#a873fd6a3320ab4e7908b36adba026527">bent_has</a> reports it and <a class="el" href="bent_8h.html#a575ef88b0418cabf6fbdf6bfba26a18e">bent_get</a> returns its data.</p>
+<p>A removed component is still visible at this point: <a class="el" href="bent_8h.html#a873fd6a3320ab4e7908b36adba026527">bent_has</a> returns true and <a class="el" href="bent_8h.html#a575ef88b0418cabf6fbdf6bfba26a18e">bent_get</a> returns its data.</p>
+<p>The entity cannot be changed inside this callback, see <a class="el" href="#aa5c77de73693ff51502fab17f389fd8d">bent_sys_def_t::add</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">userdata</td><td>system's data </td></tr>
