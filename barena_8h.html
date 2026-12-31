@@ -84,6 +84,7 @@ $(function() {
 <p>Arena allocator backed by OS pages.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;stddef.h&gt;</code><br />
+<code>#include &lt;string.h&gt;</code><br />
 </div>
 <p><a href="barena_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -93,6 +94,17 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A pool of chunks shared between arenas.  <a href="structbarena__pool__s.html#details">More...</a><br /></td></tr>
 <tr class="memitem:barena_5Fs" id="r_barena_5Fs"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structbarena__s.html">barena_s</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An arena.  <a href="structbarena__s.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
+Macros</h2></td></tr>
+<tr class="memitem:a173a36cae29771a3c67ad1573fdb6f20" id="r_a173a36cae29771a3c67ad1573fdb6f20"><td class="memItemLeft" align="right" valign="top"><a id="a173a36cae29771a3c67ad1573fdb6f20" name="a173a36cae29771a3c67ad1573fdb6f20"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>BARENA_API</b></td></tr>
+<tr class="memitem:a2e1aa894d170cb6075be56df7f871f7c" id="r_a2e1aa894d170cb6075be56df7f871f7c"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2e1aa894d170cb6075be56df7f871f7c">barena_array</a>(ARENA,  TYPE,  COUNT)</td></tr>
+<tr class="memdesc:a2e1aa894d170cb6075be56df7f871f7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate an array of a given type.  <br /></td></tr>
+<tr class="memitem:a5c0bf2468edc87a9cbfcb38fa6f54848" id="r_a5c0bf2468edc87a9cbfcb38fa6f54848"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5c0bf2468edc87a9cbfcb38fa6f54848">barena_zarray</a>(ARENA,  TYPE,  COUNT)</td></tr>
+<tr class="memdesc:a5c0bf2468edc87a9cbfcb38fa6f54848"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate an array of a given type and zero it.  <br /></td></tr>
+<tr class="memitem:abc36992a5f4a20e11ac71debad07e812" id="r_abc36992a5f4a20e11ac71debad07e812"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc36992a5f4a20e11ac71debad07e812">barena_new</a>(ARENA,  TYPE, ...)</td></tr>
+<tr class="memdesc:abc36992a5f4a20e11ac71debad07e812"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate and initialize a single value of a given type.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -119,6 +131,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ac6fe351357650850c60ad11cf95d3eb1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate memory suitably aligned for any type.  <br /></td></tr>
 <tr class="memitem:a71cae435a7ad6720c89ae06a5c9cdb09" id="r_a71cae435a7ad6720c89ae06a5c9cdb09"><td class="memItemLeft" align="right" valign="top">BARENA_API void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a71cae435a7ad6720c89ae06a5c9cdb09">barena_memalign</a> (<a class="el" href="#a4991428ed0acf39d6ddc8c2a6de0b4e6">barena_t</a> *arena, size_t size, size_t alignment)</td></tr>
 <tr class="memdesc:a71cae435a7ad6720c89ae06a5c9cdb09"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate memory with an explicit alignment.  <br /></td></tr>
+<tr class="memitem:ac067701f1dccd1142c1462e65cba1098" id="r_ac067701f1dccd1142c1462e65cba1098"><td class="memItemLeft" align="right" valign="top">static void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac067701f1dccd1142c1462e65cba1098">barena_zalloc</a> (<a class="el" href="#a4991428ed0acf39d6ddc8c2a6de0b4e6">barena_t</a> *arena, size_t size, size_t alignment)</td></tr>
+<tr class="memdesc:ac067701f1dccd1142c1462e65cba1098"><td class="mdescLeft">&#160;</td><td class="mdescRight">Allocate zeroed memory with an explicit alignment.  <br /></td></tr>
 <tr class="memitem:addaab0b416b9eb5c4ae527ba61d8fb8f" id="r_addaab0b416b9eb5c4ae527ba61d8fb8f"><td class="memItemLeft" align="right" valign="top">BARENA_API <a class="el" href="#a06b38f977d868217c8f34d54ac3a0a32">barena_snapshot_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#addaab0b416b9eb5c4ae527ba61d8fb8f">barena_snapshot</a> (<a class="el" href="#a4991428ed0acf39d6ddc8c2a6de0b4e6">barena_t</a> *arena)</td></tr>
 <tr class="memdesc:addaab0b416b9eb5c4ae527ba61d8fb8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Capture the current position of an arena.  <br /></td></tr>
 <tr class="memitem:a4138e7e0cc34a9cd675742abafcb490b" id="r_a4138e7e0cc34a9cd675742abafcb490b"><td class="memItemLeft" align="right" valign="top">BARENA_API void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4138e7e0cc34a9cd675742abafcb490b">barena_restore</a> (<a class="el" href="#a4991428ed0acf39d6ddc8c2a6de0b4e6">barena_t</a> *arena, <a class="el" href="#a06b38f977d868217c8f34d54ac3a0a32">barena_snapshot_t</a> snapshot)</td></tr>
@@ -134,7 +148,133 @@ Functions</h2></td></tr>
 <p>A plain bump allocator hides memory errors since the whole chunk is a single valid allocation as far as any tool is concerned. When AddressSanitizer is detected, chunks are poisoned and only the exact bytes handed out are unpoisoned, with a redzone around every block. Overflowing an allocation or touching memory released by <a class="el" href="#a4138e7e0cc34a9cd675742abafcb490b">barena_restore</a> is then reported just like a heap error. Define <span class="tt">BARENA_ASAN</span> to 0 to opt out or to 1 to force it on.</p>
 <p>To force the use of malloc instead of OS-dependent page allocator, define <span class="tt">BARENA_USE_MALLOC</span>.</p>
 <p>In <b>exactly one</b> source file, define <span class="tt">BARENA_IMPLEMENTATION</span> before including <a class="el" href="barena_8h.html" title="Arena allocator backed by OS pages.">barena.h</a>. </p>
-</div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+</div><a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
+<a id="a2e1aa894d170cb6075be56df7f871f7c" name="a2e1aa894d170cb6075be56df7f871f7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2e1aa894d170cb6075be56df7f871f7c">&#9670;&#160;</a></span>barena_array</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define barena_array</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>ARENA</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>TYPE</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>COUNT</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">    ((TYPE*)<a class="code hl_function" href="#a71cae435a7ad6720c89ae06a5c9cdb09">barena_memalign</a>((ARENA), <span class="keyword">sizeof</span>(TYPE) * (<span class="keywordtype">size_t</span>)(COUNT), _Alignof(TYPE)))</div>
+<div class="ttc" id="abarena_8h_html_a71cae435a7ad6720c89ae06a5c9cdb09"><div class="ttname"><a href="#a71cae435a7ad6720c89ae06a5c9cdb09">barena_memalign</a></div><div class="ttdeci">BARENA_API void * barena_memalign(barena_t *arena, size_t size, size_t alignment)</div><div class="ttdoc">Allocate memory with an explicit alignment.</div></div>
+</div><!-- fragment -->
+<p>Allocate an array of a given type. </p>
+<p>The elements are not initialized.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ARENA</td><td>The arena. </td></tr>
+    <tr><td class="paramname">TYPE</td><td>The element type. </td></tr>
+    <tr><td class="paramname">COUNT</td><td>Number of elements</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">TYPE*</span> or NULL if <span class="tt">COUNT</span> is 0.</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a5c0bf2468edc87a9cbfcb38fa6f54848" title="Allocate an array of a given type and zero it.">barena_zarray</a> </dd></dl>
+
+</div>
+</div>
+<a id="abc36992a5f4a20e11ac71debad07e812" name="abc36992a5f4a20e11ac71debad07e812"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abc36992a5f4a20e11ac71debad07e812">&#9670;&#160;</a></span>barena_new</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define barena_new</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>ARENA</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>TYPE</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em></em></span>...&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">    ((TYPE*)memcpy( \</div>
+<div class="line">        <a class="code hl_function" href="#a71cae435a7ad6720c89ae06a5c9cdb09">barena_memalign</a>((ARENA), <span class="keyword">sizeof</span>(TYPE), _Alignof(TYPE)), \</div>
+<div class="line">        &amp;(TYPE){ __VA_ARGS__ }, \</div>
+<div class="line">        sizeof(TYPE) \</div>
+<div class="line">    ))</div>
+</div><!-- fragment -->
+<p>Allocate and initialize a single value of a given type. </p>
+<p>The arguments after the type forms the initializer list of the value:</p>
+<div class="fragment"><div class="line">node_t* node = <a class="code hl_define" href="#abc36992a5f4a20e11ac71debad07e812">barena_new</a>(arena, node_t, .<span class="keywordtype">id</span> = <span class="keywordtype">id</span>, .parent = parent);</div>
+<div class="ttc" id="abarena_8h_html_abc36992a5f4a20e11ac71debad07e812"><div class="ttname"><a href="#abc36992a5f4a20e11ac71debad07e812">barena_new</a></div><div class="ttdeci">#define barena_new(ARENA, TYPE,...)</div><div class="ttdoc">Allocate and initialize a single value of a given type.</div><div class="ttdef"><b>Definition</b> barena.h:194</div></div>
+</div><!-- fragment --><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ARENA</td><td>The arena. </td></tr>
+    <tr><td class="paramname">TYPE</td><td>The type of the value, see <a class="el" href="#a2e1aa894d170cb6075be56df7f871f7c">barena_array</a>. </td></tr>
+    <tr><td class="paramname">...</td><td>The initializer list.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">TYPE*</span>. </dd></dl>
+
+</div>
+</div>
+<a id="a5c0bf2468edc87a9cbfcb38fa6f54848" name="a5c0bf2468edc87a9cbfcb38fa6f54848"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5c0bf2468edc87a9cbfcb38fa6f54848">&#9670;&#160;</a></span>barena_zarray</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define barena_zarray</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>ARENA</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>TYPE</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>COUNT</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line">    ((TYPE*)<a class="code hl_function" href="#ac067701f1dccd1142c1462e65cba1098">barena_zalloc</a>((ARENA), <span class="keyword">sizeof</span>(TYPE) * (<span class="keywordtype">size_t</span>)(COUNT), _Alignof(TYPE)))</div>
+<div class="ttc" id="abarena_8h_html_ac067701f1dccd1142c1462e65cba1098"><div class="ttname"><a href="#ac067701f1dccd1142c1462e65cba1098">barena_zalloc</a></div><div class="ttdeci">static void * barena_zalloc(barena_t *arena, size_t size, size_t alignment)</div><div class="ttdoc">Allocate zeroed memory with an explicit alignment.</div><div class="ttdef"><b>Definition</b> barena.h:145</div></div>
+</div><!-- fragment -->
+<p>Allocate an array of a given type and zero it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">ARENA</td><td>The arena. </td></tr>
+    <tr><td class="paramname">TYPE</td><td>The element type, see <a class="el" href="#a2e1aa894d170cb6075be56df7f871f7c">barena_array</a>. </td></tr>
+    <tr><td class="paramname">COUNT</td><td>Number of elements</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">TYPE*</span> or NULL if <span class="tt">COUNT</span> is 0. </dd></dl>
+
+</div>
+</div>
+<a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a1702a99f165c6da85284b411a342dac9" name="a1702a99f165c6da85284b411a342dac9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1702a99f165c6da85284b411a342dac9">&#9670;&#160;</a></span>barena_pool_t</h2>
 
@@ -390,6 +530,52 @@ Functions</h2></td></tr>
 <p>Capture the current position of an arena. </p>
 <p>Everything allocated after this point can be released at once with <a class="el" href="#a4138e7e0cc34a9cd675742abafcb490b">barena_restore</a>.</p>
 <dl class="section return"><dt>Returns</dt><dd>The snapshot, NULL for an empty arena. </dd></dl>
+
+</div>
+</div>
+<a id="ac067701f1dccd1142c1462e65cba1098" name="ac067701f1dccd1142c1462e65cba1098"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac067701f1dccd1142c1462e65cba1098">&#9670;&#160;</a></span>barena_zalloc()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void * barena_zalloc </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a4991428ed0acf39d6ddc8c2a6de0b4e6">barena_t</a> *</td>          <td class="paramname"><span class="paramname"><em>arena</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>alignment</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Allocate zeroed memory with an explicit alignment. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">arena</td><td>The arena. </td></tr>
+    <tr><td class="paramname">size</td><td>Number of bytes. </td></tr>
+    <tr><td class="paramname">alignment</td><td>The alignment, must be a power of 2.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The allocated memory or NULL if <span class="tt">size</span> is 0.</dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="#a5c0bf2468edc87a9cbfcb38fa6f54848" title="Allocate an array of a given type and zero it.">barena_zarray</a> </dd></dl>
 
 </div>
 </div>
