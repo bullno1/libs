@@ -173,5 +173,95 @@ BTEST(barena_, shared_pool) {
 	BTEST_EXPECT(c == b);
 }
 
+typedef struct {
+	char tag;
+	double value;
+	const char* name;
+} typed_t;
+
+BTEST(barena_, array) {
+	barena_t* arena = &fixture.arena;
+
+	// Misalign the bump pointer so the type's alignment has to be applied
+	BTEST_ASSERT(barena_memalign(arena, 1, 1) != NULL);
+
+	int count = 5;
+	typed_t* values = barena_array(arena, typed_t, count);
+	BTEST_ASSERT(values != NULL);
+	BTEST_EXPECT(is_aligned(values, _Alignof(typed_t)));
+
+	// The block holds exactly `count` elements: the next one comes after it
+	for (int i = 0; i < count; ++i) {
+		values[i] = (typed_t){ .tag = (char)i, .value = i };
+	}
+	char* next = barena_array(arena, char, 1);
+	BTEST_ASSERT(next != NULL);
+	BTEST_EXPECT(next >= (char*)(values + count));
+
+	// A pointer type is an element type like any other
+	const char** names = barena_array(arena, const char*, 2);
+	BTEST_ASSERT(names != NULL);
+	BTEST_EXPECT(is_aligned(names, _Alignof(const char*)));
+
+	// The count is evaluated once
+	int evaluations = 0;
+	BTEST_EXPECT(barena_array(arena, int, (++evaluations, 3)) != NULL);
+	BTEST_EXPECT_EQUAL("%d", evaluations, 1);
+
+	// An empty array is no allocation at all
+	BTEST_EXPECT(barena_array(arena, typed_t, 0) == NULL);
+}
+
+BTEST(barena_, zarray) {
+	barena_t* arena = &fixture.arena;
+	enum { COUNT = 100 };
+
+	// Dirty a block then release it so the next one reuses its bytes
+	barena_snapshot_t snapshot = barena_snapshot(arena);
+	unsigned char* dirty = barena_malloc(arena, sizeof(typed_t) * COUNT * 2);
+	BTEST_ASSERT(dirty != NULL);
+	memset(dirty, 0xcd, sizeof(typed_t) * COUNT * 2);
+	barena_restore(arena, snapshot);
+
+	int evaluations = 0;
+	typed_t* values = barena_zarray(arena, typed_t, (++evaluations, COUNT));
+	BTEST_ASSERT(values != NULL);
+	BTEST_EXPECT_EQUAL("%d", evaluations, 1);
+	BTEST_EXPECT(is_aligned(values, _Alignof(typed_t)));
+	const unsigned char* bytes = (const unsigned char*)values;
+	for (size_t i = 0; i < sizeof(typed_t) * COUNT; ++i) {
+		BTEST_ASSERT_EQUAL("%d", bytes[i], 0);
+	}
+
+	BTEST_EXPECT(barena_zarray(arena, typed_t, 0) == NULL);
+	BTEST_EXPECT(barena_zalloc(arena, 0, _Alignof(typed_t)) == NULL);
+}
+
+BTEST(barena_, new) {
+	barena_t* arena = &fixture.arena;
+
+	BTEST_ASSERT(barena_memalign(arena, 1, 1) != NULL);
+
+	// The initializer list is that of a compound literal, commas included
+	typed_t* value = barena_new(arena, typed_t, .tag = 'a', .name = "name");
+	BTEST_ASSERT(value != NULL);
+	BTEST_EXPECT(is_aligned(value, _Alignof(typed_t)));
+	BTEST_EXPECT_EQUAL("%d", value->tag, 'a');
+	BTEST_EXPECT(strcmp(value->name, "name") == 0);
+	// Members that are not named are zeroed
+	BTEST_EXPECT(value->value == 0.0);
+
+	// Each call is a new value
+	typed_t* other = barena_new(arena, typed_t, 0);
+	BTEST_ASSERT(other != NULL);
+	BTEST_EXPECT(other != value);
+	BTEST_EXPECT_EQUAL("%d", other->tag, 0);
+	BTEST_EXPECT(other->name == NULL);
+
+	int* number = barena_new(arena, int, 42);
+	BTEST_ASSERT(number != NULL);
+	BTEST_EXPECT_EQUAL("%d", *number, 42);
+}
+
 #define BLIB_IMPLEMENTATION
 #include "../../barena.h"

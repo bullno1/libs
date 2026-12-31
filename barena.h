@@ -37,6 +37,7 @@
 #endif
 
 #include <stddef.h>
+#include <string.h>
 
 #ifndef BARENA_API
 #define BARENA_API
@@ -128,6 +129,74 @@ barena_malloc(barena_t* arena, size_t size);
  */
 BARENA_API void*
 barena_memalign(barena_t* arena, size_t size, size_t alignment);
+
+/**
+ * @brief Allocate zeroed memory with an explicit alignment.
+ *
+ * @param arena The arena.
+ * @param size Number of bytes.
+ * @param alignment The alignment, must be a power of 2.
+ *
+ * @return The allocated memory or NULL if `size` is 0.
+ *
+ * @see barena_zarray
+ */
+static inline void*
+barena_zalloc(barena_t* arena, size_t size, size_t alignment) {
+	void* mem = barena_memalign(arena, size, alignment);
+	if (mem != NULL) { memset(mem, 0, size); }
+	return mem;
+}
+
+/**
+ * @brief Allocate an array of a given type.
+ *
+ * The elements are not initialized.
+ *
+ * @param ARENA The arena.
+ * @param TYPE The element type.
+ * @param COUNT Number of elements
+ *
+ * @return A `TYPE*` or NULL if `COUNT` is 0.
+ *
+ * @see barena_zarray
+ */
+#define barena_array(ARENA, TYPE, COUNT) \
+	((TYPE*)barena_memalign((ARENA), sizeof(TYPE) * (size_t)(COUNT), _Alignof(TYPE)))
+
+/**
+ * @brief Allocate an array of a given type and zero it
+ *
+ * @param ARENA The arena.
+ * @param TYPE The element type, see @ref barena_array.
+ * @param COUNT Number of elements
+ *
+ * @return A `TYPE*` or NULL if `COUNT` is 0.
+ */
+#define barena_zarray(ARENA, TYPE, COUNT) \
+	((TYPE*)barena_zalloc((ARENA), sizeof(TYPE) * (size_t)(COUNT), _Alignof(TYPE)))
+
+/**
+ * @brief Allocate and initialize a single value of a given type.
+ *
+ * The arguments after the type forms the initializer list of the value:
+ *
+ * @code{.c}
+ * node_t* node = barena_new(arena, node_t, .id = id, .parent = parent);
+ * @endcode
+ *
+ * @param ARENA The arena.
+ * @param TYPE The type of the value, see @ref barena_array.
+ * @param ... The initializer list.
+ *
+ * @return A `TYPE*`.
+ */
+#define barena_new(ARENA, TYPE, ...) \
+	((TYPE*)memcpy( \
+		barena_memalign((ARENA), sizeof(TYPE), _Alignof(TYPE)), \
+		&(TYPE){ __VA_ARGS__ }, \
+		sizeof(TYPE) \
+	))
 
 /**
  * @brief Capture the current position of an arena.
